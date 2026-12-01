@@ -1,0 +1,6 @@
+{
+  "appId": "com.brightpath.library",
+  "appName": "Bright Path Library",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
