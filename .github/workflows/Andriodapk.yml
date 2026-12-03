@@ -1,13 +1,16 @@
 name: Build Android APK
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unpack the project zip
+        run: |
+          unzip -oq bright-path-native.zip
+          test ! -f notes.json || cp notes.json www/notes.json
+          test ! -f firebase-config.js || cp firebase-config.js www/firebase-config.js
       - name: Check files
         run: |
           ls -la
