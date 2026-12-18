@@ -14,31 +14,56 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Get the repository files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Find the project
         id: find
         run: |
           if [ -f bright-path-native.zip ]; then unzip -oq bright-path-native.zip; fi
           CFG=$(find . -maxdepth 3 -name capacitor.config.json -not -path "*/node_modules/*" | head -n 1)
-          if [ -z "$CFG" ]; then echo "::error::capacitor.config.json was not found. Upload bright-path-native.zip, or the project files, to the top of the repository."; exit 1; fi
-          DIR=$(dirname "$CFG")
-          if [ -f notes.json ] && [ -d "$DIR/www" ]; then cp notes.json "$DIR/www/notes.json"; fi
-          if [ -f firebase-config.js ] && [ -d "$DIR/www" ]; then cp firebase-config.js "$DIR/www/firebase-config.js"; fi
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-          echo "Project folder is $DIR"
-          ls -la "$DIR" "$DIR/www"
+          if [ -n "$CFG" ]; then
+            DIR=$(dirname "$CFG")
+            if [ -f notes.json ] && [ -d "$DIR/www" ]; then cp notes.json "$DIR/www/notes.json"; fi
+            if [ -f firebase-config.js ] && [ -d "$DIR/www" ]; then cp firebase-config.js "$DIR/www/firebase-config.js"; fi
+            echo "mode=native" >> "$GITHUB_OUTPUT"
+            echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+            echo "Using the native app project in $DIR"
+          else
+            INDEX=$(find . -maxdepth 2 -name index.html -not -path "*/node_modules/*" -not -path "./.git/*" | head -n 1)
+            if [ -z "$INDEX" ]; then echo "::error::No app files found. Upload your website files (index.html and the others) to the top of the repository."; exit 1; fi
+            echo "mode=site" >> "$GITHUB_OUTPUT"
+            echo "dir=native" >> "$GITHUB_OUTPUT"
+            echo "site=$(dirname "$INDEX")" >> "$GITHUB_OUTPUT"
+            echo "No native project found, so the app will be built from the website files in $(dirname "$INDEX")"
+          fi
+
+      - name: Build the app project from the website files
+        if: steps.find.outputs.mode == 'site'
+        env:
+          REPO: ${{ github.repository }}
+          SITE: ${{ steps.find.outputs.site }}
+        run: |
+          mkdir -p native/www
+          tar -C "$SITE" --exclude=./native --exclude=./.git --exclude=./.github --exclude=./node_modules --exclude='*.zip' -cf - . | tar -C native/www -xf -
+          OWNER=$(echo "${REPO%%/*}" | tr 'A-Z' 'a-z')
+          NAME="${REPO#*/}"
+          if [ "$(echo "$NAME" | tr 'A-Z' 'a-z')" = "$OWNER.github.io" ]; then URL="https://$OWNER.github.io/"; else URL="https://$OWNER.github.io/$NAME/"; fi
+          python3 - "$URL" <<'PY'
+          import json, sys
+          url = sys.argv[1]
+          json.dump({"name": "bright-path-library", "version": "1.0.0", "private": True,
+                     "dependencies": {"@capacitor/android": "^6.2.0", "@capacitor/core": "^6.2.0"},
+                     "devDependencies": {"@capacitor/cli": "^6.2.0"}}, open("native/package.json", "w"), indent=2)
+          json.dump({"appId": "com.brightpath.library", "appName": "Bright Path Library", "webDir": "www",
+                     "server": {"url": url, "androidScheme": "https"}}, open("native/capacitor.config.json", "w"), indent=2)
+          PY
+          echo "The app will open $URL"
+          ls native/www | head -30
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: 20
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
+          node-version: 22
 
       - name: Install packages
         working-directory: ${{ steps.find.outputs.dir }}
@@ -52,9 +77,31 @@ jobs:
         working-directory: ${{ steps.find.outputs.dir }}
         run: npx cap sync android
 
+      - name: Use the school icon
+        continue-on-error: true
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: |
+          if [ ! -f www/icon-512.png ] || [ ! -f www/icon-maskable.png ]; then echo "No icon files in www, keeping the default icon"; exit 0; fi
+          python3 -c "import PIL" 2>/dev/null || pip install --quiet --break-system-packages pillow
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+          full = Image.open("www/icon-512.png").convert("RGBA")
+          fore = Image.open("www/icon-maskable.png").convert("RGBA")
+          for f in glob.glob("android/app/src/main/res/mipmap-*/ic_launcher*.png"):
+              w, h = Image.open(f).size
+              (fore if "foreground" in f else full).resize((w, h), Image.LANCZOS).save(f)
+          bg = "android/app/src/main/res/values/ic_launcher_background.xml"
+          if os.path.exists(bg):
+              open(bg, "w").write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0A2A66</color>\n</resources>\n')
+          print("icon updated")
+          PY
+
       - name: Build the APK
         working-directory: ${{ steps.find.outputs.dir }}
         run: |
+          if [ -n "$JAVA_HOME_17_X64" ]; then export JAVA_HOME="$JAVA_HOME_17_X64"; export PATH="$JAVA_HOME/bin:$PATH"; fi
+          java -version
           chmod +x android/gradlew
           cd android
           ./gradlew assembleDebug --stacktrace --no-daemon
@@ -64,7 +111,7 @@ jobs:
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/bright-path-library.apk"
 
       - name: Keep the APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bright-path-library-apk
           path: bright-path-library.apk
