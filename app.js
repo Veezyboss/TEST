@@ -1,0 +1,615 @@
+const ADMIN = window.BPA_MODE === "admin";   // the admin page can edit; the public homepage only reads
+const TERMS = ["First term", "Second term", "Third term"];
+const LEVELS = [
+  { id: "junior", name: "Junior Secondary", classes: ["JSS 1", "JSS 2", "JSS 3"],
+    subjects: ["Mathematics", "English", "Integrated Science", "Citizenship and Heritage", "Business Studies"] },
+  { id: "senior", name: "Senior Secondary", classes: ["SS 1", "SS 2", "SS 3"],
+    subjects: ["Mathematics", "English", "Literature", "Commerce", "Account", "Economics", "Physics", "Chemistry", "Biology"] }
+];
+
+// The library lives in notes.json (in the GitHub repo). The admin page edits this copy in place and saves it back to GitHub.
+let base = {};
+const persist = () => { try { localStorage.setItem("bpa-admin-draft", JSON.stringify(base)); } catch (e) { alert("Could not keep a draft on this device: its storage is full. Save to GitHub now, then remove some pictures."); } };
+const save = () => { if (!ADMIN) return; persist(); try { localStorage.setItem("bpa-unsaved", "1"); } catch (e) {} if (typeof refreshAdmin === "function") refreshAdmin(); };
+const topics = key => base[key] || [];
+
+function h(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function setOpen(d, open) { d.body.hidden = !open; d.item.classList.toggle("open", open); if (d.onToggle) d.onToggle(open); }
+function dropdown(cls, title) {
+  const item = h("div", "item " + cls), head = h("div", "head");
+  const btn = h("button", "tog", title), body = h("div", "body");
+  btn.type = "button"; body.hidden = true;
+  const d = { item, head, body };
+  btn.onclick = () => setOpen(d, body.hidden);
+  head.append(btn); item.append(head, body);
+  return d;
+}
+
+// Rich text: keep bold, italic, underline, lists and headings; strip everything else
+const isHtml = n => /<\/?[a-z][^>]*>/i.test(n);
+function cleanNodes(root) {
+  const out = document.createDocumentFragment();
+  root.childNodes.forEach(n => {
+    if (n.nodeType === 3) { out.append(fixSym(n.textContent)); return; }
+    if (n.nodeType !== 1) return;
+    const tag = n.tagName;
+    if (/^(SCRIPT|STYLE|META|TITLE|HEAD|LINK|IFRAME|OBJECT)$/.test(tag)) return;
+    if (tag === "IMG") {
+      const src = n.getAttribute("src") || "";
+      if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(src) || /^images\/[\w\-. ]+$/i.test(src)) {
+        const im = document.createElement("img"); im.src = src; im.alt = "Note picture";
+        const sz = n.getAttribute("data-size") || ""; if (/^(25|50|75|100)$/.test(sz)) im.dataset.size = sz;
+        out.append(im);
+      }
+      return;
+    }
+    if (tag === "BR") { out.append(document.createElement("br")); return; }
+    const st = n.style || {};
+    let el = cleanNodes(n);
+    const wrap = t => { const e = document.createElement(t); e.append(el); el = e; };
+    const fw = st.fontWeight || "";
+    const bold = /^(600|700|800|900|bold|bolder)$/.test(fw) || ((tag === "B" || tag === "STRONG") && !/^(normal|400)$/.test(fw));
+    const ital = tag === "I" || tag === "EM" || st.fontStyle === "italic";
+    const under = tag === "U" || /underline/.test(st.textDecoration || "") || /underline/.test(st.textDecorationLine || "");
+    const va = st.verticalAlign || "";
+    if (bold) wrap("b"); if (ital) wrap("i"); if (under) wrap("u");
+    const block = { UL: "ul", OL: "ol", LI: "li", P: "p", DIV: "div", H1: "h3", H2: "h3", H3: "h3", H4: "h3", H5: "h3", H6: "h3", TABLE: "table", THEAD: "thead", TBODY: "tbody", TFOOT: "tfoot", TR: "tr", TD: "td", TH: "th" }[tag];
+    if (tag === "SUP" || va === "super") wrap("sup"); else if (tag === "SUB" || va === "sub") wrap("sub");
+    if (block) wrap(block);
+    if (block === "td" || block === "th") ["colspan", "rowspan"].forEach(k => { const v = n.getAttribute(k); if (/^\d{1,2}$/.test(v || "")) el.setAttribute(k, v); });
+    out.append(el);
+  });
+  return out;
+}
+function noteHTML(n) {
+  const box = document.createElement("div");
+  if (isHtml(n)) box.append(cleanNodes(new DOMParser().parseFromString(n, "text/html").body));
+  else box.innerHTML = fixSym(n).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+  return box.innerHTML;
+}
+const pc = new WeakMap();
+function plainT(t) {
+  let p = pc.get(t);
+  if (p === undefined) {
+    p = isHtml(t.note) ? t.note.replace(/<img[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : t.note;
+    pc.set(t, p);
+  }
+  return p;
+}
+
+// Pictures are saved as separate files (images/...) when you download, so they load only when a note is opened
+function hash53(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+function externalize(note, files) {
+  if (!isHtml(note)) return note;
+  return note.replace(/src="data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+\/=]+)"/g, (m, ext, b64) => {
+    const name = "images/img-" + hash53(b64) + "." + (ext === "jpeg" ? "jpg" : ext);
+    if (files) files[name] = b64;
+    return 'src="' + name + '"';
+  });
+}
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(d) { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(entries) { // plain (uncompressed) zip
+  const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+  entries.forEach(e => {
+    const nm = enc.encode(e.name), crc = crc32(e.data), size = e.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(12, 0x21, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true); lh.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(lh.buffer), nm, e.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(14, 0x21, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), nm);
+    offset += 30 + nm.length + size;
+  });
+  const cd = central.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cd, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+function download(name, blob) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const SYMS = [
+  ["Number bases (tap after the number)", "\u2082 \u2083 \u2084 \u2085 \u2086 \u2087 \u2088 \u2089 \u2081\u2080 \u2081\u2081 \u2081\u2082 \u2081\u2086"],
+  ["Hexadecimal digits", "A B C D E F"],
+  ["Operations", "+ \u2212 \u00D7 \u00F7 \u00B1 \u2213 = \u2260 \u2248 \u2261 < > \u2264 \u2265 \u226A \u226B \u221D \u00B7 \u2218"],
+  ["Powers and roots", "\u00B2 \u00B3 \u207F \u207B\u00B9 \u221A \u221B \u221C \u2070 \u00B9 \u2074 \u2075 \u2076 \u2077 \u2078 \u2079 \u207A \u207B \u207C \u207D \u207E \u02E3 \u02B8 \u1DBB \u2071"],
+  ["Subscripts (numbers, letters, signs)", "\u2080 \u2081 \u2082 \u2083 \u2084 \u2085 \u2086 \u2087 \u2088 \u2089 \u208A \u208B \u2099 \u2093 \u2090 \u2091 \u2092 \u2095 \u2096 \u2097 \u2098 \u209A \u209B \u209C \u208C \u208D \u208E"],
+  ["Fractions", "\u00BD \u2153 \u2154 \u00BC \u00BE \u2155 \u2156 \u2157 \u2158 \u2159 \u215B \u215C \u215D \u215E \u2044"],
+  ["Sets and logic", "\u2208 \u2209 \u222A \u2229 \u2282 \u2286 \u2283 \u2287 \u2205 \u2234 \u2235 \u2200 \u2203 \u00AC \u2227 \u2228 \u2115 \u2124 \u211A \u211D \u2102"],
+  ["Geometry", "\u00B0 \u2032 \u2033 \u2220 \u22A5 \u2225 \u25B3 \u2245 \u223C \u25A1 \u25CB \u2312"],
+  ["Greek letters", "\u03B1 \u03B2 \u03B3 \u03B4 \u03B5 \u03B8 \u03BB \u03BC \u03C0 \u03C1 \u03C3 \u03C4 \u03C6 \u03C9 \u0394 \u0398 \u039B \u03A0 \u03A3 \u03A6 \u03A9"],
+  ["Physics signs", "Δ ∇ ∂ ∫ ∮ ∝ ≈ ± × ÷ · ∥ ⊥ ∠ → ← ↑ ↓ ⇄ ∞ ℏ ℓ Å µ Ω θ φ λ ν ρ σ τ ω η ε"],
+  ["Physics units", "m/s m/s² m·s⁻¹ m·s⁻² N·m N·m⁻² kg·m⁻³ J·kg⁻¹ J/s °C K kΩ µF µm nm kHz MHz GHz mA kV µC"],
+  ["Chemistry arrows and heat", "→ ⇌ ⇄ ⟶ ⇒ ↑ ↓ Δ ⟷"],
+  ["Chemistry charges and states", "⁺ ⁻ ²⁺ ²⁻ ³⁺ ³⁻ ⁴⁺ ⁴⁻ (s) (l) (g) (aq)"],
+  ["Chemistry other", "· • ° ⊕ ⊖ ΔH ΔH° [ ] ( ) ‰ Å"],
+  ["Calculus, arrows and other", "\u2211 \u220F \u222B \u222C \u2202 \u2207 \u221E % \u2030 \u2192 \u2190 \u2194 \u21D2 \u21D4 \u2191 \u2193 \u230A \u230B \u2308 \u2309 | \u2016 \u27E8 \u27E9 \u2022"],
+  ["Money", "\u20A6 $ \u00A3 \u20AC"]
+];
+
+const SYM_FONT = (() => {
+  const m = { 0xB1: "±", 0xB4: "×", 0xB8: "÷", 0xB9: "≠", 0xBB: "≈", 0xA3: "≤", 0xB3: "≥", 0xA5: "∞", 0xB0: "°", 0xD6: "√", 0xAE: "→", 0xAC: "←", 0xDE: "⇒", 0xDB: "⇔",
+    0xB7: "•", 0xB6: "∂", 0xD1: "∇", 0xE5: "∑", 0xF2: "∫", 0xB2: "″", 0xA2: "′", 0xCE: "∈", 0xC7: "∩", 0xC8: "∪", 0xCC: "⊂", 0xC6: "∅", 0xD0: "∠", 0xAD: "↑", 0xAF: "↓", 0xB5: "∝", 0xBA: "≡" };
+  const lo = "αβχδεφγηιϕκλμνοπθρστυϖωξψζ", up = "ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ";
+  for (let i = 0; i < 26; i++) { m[0x61 + i] = lo[i]; m[0x41 + i] = up[i]; }
+  return m;
+})();
+const fixSym = t => t.replace(/[\uF020-\uF0FF]/g, ch => { const c = ch.charCodeAt(0) - 0xF000; return SYM_FONT[c] || (c < 0x80 ? String.fromCharCode(c) : ch); });
+
+
+const reg = {}; // key -> { parents:[class,term], d, draw, topicDs }
+
+function subject(key, name, parents) {
+  const d = dropdown("subject", name), topicDs = [];
+  const plus = h("button", "plus", "+");
+  plus.type = "button"; plus.title = "Add topic and note"; plus.setAttribute("aria-label", "Add topic to " + name);
+  if (ADMIN) d.head.append(plus);
+
+  function draw(adding) {
+    d.body.textContent = ""; topicDs.length = 0;
+    if (adding) d.body.append(form());
+    const list = topics(key);
+    if (!list.length && !adding) d.body.append(h("p", "empty", "No topics yet. Tap + to add one."));
+    list.forEach(t => {
+      const tp = dropdown("topic", t.title);
+      const note = h("div", "note");
+      if (isHtml(t.note)) note.classList.add("rich");
+      tp.onToggle = o => { note.textContent = ""; if (!o) return; if (!ADMIN) trackOpen(key, t.title); if (isHtml(t.note)) note.innerHTML = noteHTML(t.note); else note.textContent = t.note; };
+      note.title = "Tap to close"; tp.body.className = "";
+      tp.body.append(note);
+      note.onclick = () => setOpen(tp, false);
+      const ed = h("button", "del ed", "Edit"), del = h("button", "del", "Delete");
+      ed.type = del.type = "button";
+      ed.onclick = () => tp.item.replaceWith(form(t));
+      del.onclick = () => {
+        if (!confirm('Delete "' + t.title + '"? This cannot be undone.')) return;
+        removeTopic(t); save(); draw(false);
+      };
+      if (ADMIN) tp.head.append(ed, del);
+      topicDs.push(tp);
+      d.body.append(tp.item);
+    });
+  }
+  function removeTopic(t) { base[key] = (base[key] || []).filter(x => x !== t); save(); }
+  function form(old) {
+    const f = h("form"), title = h("input"), row = h("div", "row"), tb = h("div", "toolbar"), ed = h("div", "editor");
+    title.placeholder = "Topic title"; title.required = true;
+    const imgIn = h("input"); imgIn.type = "file"; imgIn.accept = "image/*"; imgIn.hidden = true;
+    let saved = null;
+    function putImage(file) { // shrink the picture so notes stay small, then insert it
+      const rd = new FileReader();
+      rd.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const sc = Math.min(1, 900 / im.width), cv = document.createElement("canvas");
+          cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+          const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+          cx.drawImage(im, 0, 0, cv.width, cv.height);
+          ed.focus();
+          const sel = getSelection(); sel.removeAllRanges();
+          if (saved) sel.addRange(saved); else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.addRange(r); }
+          document.execCommand("insertImage", false, cv.toDataURL("image/jpeg", 0.72));
+        };
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    }
+    imgIn.onchange = () => { if (imgIn.files[0]) putImage(imgIn.files[0]); imgIn.value = ""; };
+    ed.contentEditable = "true"; ed.dataset.ph = "Type or paste the note here. Bold, underline and lists are kept.";
+    [["B", "bold", "Bold"], ["I", "italic", "Italic"], ["U", "underline", "Underline"], ["\u2022 List", "insertUnorderedList", "Bullet list"],
+     ["1. List", "insertOrderedList", "Numbered list"], ["x\u00B2", "superscript", "Superscript (power)"], ["x\u2082", "subscript", "Subscript"], ["Heading", "heading", "Heading"], ["Symbols", "symbols", "Maths symbols"], ["a/b", "fraction", "Insert a fraction"], ["Sub", "base", "Subscript: number base, a\u2099, log\u2082 ..."], ["Power", "power", "Superscript: x\u207F\u207A\u00B9 ..."], ["Table", "table", "Insert a table"], ["H\u2082O", "chem", "Chemical formula: H2SO4 becomes H\u2082SO\u2084"], ["Image", "image", "Add a picture"], ["Clear", "removeFormat", "Clear formatting"]].forEach(([label, cmd, tip]) => {
+      const b = h("button", "tb", label); b.type = "button"; b.title = tip;
+      if (label === "B") b.style.fontWeight = "700";
+      if (label === "I") b.style.fontStyle = "italic";
+      if (label === "U") b.style.textDecoration = "underline";
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = () => {
+        if (cmd === "symbols") { sym.classList.toggle("on"); return; }
+        if (cmd === "base" || cmd === "power") {
+          const sub = cmd === "base";
+          const v = prompt(sub ? "Subscript text (for example 2 for base 2, or n+1)" : "Power text (for example 2, n or n+1)", sub ? "2" : "2");
+          if (!v) return;
+          placeCaret();
+          const el = document.createElement(sub ? "sub" : "sup"); el.textContent = v.trim();
+          const sel = getSelection(), r = sel.getRangeAt(0);
+          const gap = document.createTextNode("\u00A0");
+          r.deleteContents(); r.insertNode(gap); r.insertNode(el); r.setStart(gap, 1); r.collapse(true);
+          sel.removeAllRanges(); sel.addRange(r);
+          return;
+        }
+        if (cmd === "chem") {
+          const v = prompt("Type the formula. Examples: H2SO4   Ca(OH)2   SO4^2-   2H2 + O2 -> 2H2O", "H2O"); if (!v) return;
+          const html = v.split(/(\^\d*[+\-\u2212]?)/).map(p => p[0] === "^"
+            ? "<sup>" + esc(p.slice(1).replace(/-/g, "\u2212")) + "</sup>"
+            : esc(p.replace(/<->|<=>/g, "\u21CC").replace(/->/g, "\u2192")).replace(/([A-Za-z)\]])(\d+)/g, "$1<sub>$2</sub>")).join("");
+          placeCaret(); document.execCommand("insertHTML", false, html + (/<\/su[bp]>$/.test(html) ? "&nbsp;" : "")); return;
+        }
+        if (cmd === "fraction") {
+          const n = prompt("Top number (numerator)?"); if (n === null) return;
+          const d = prompt("Bottom number (denominator)?"); if (d === null) return;
+          placeCaret(); document.execCommand("insertHTML", false, "<sup>" + esc(n) + "</sup>\u2044<sub>" + esc(d) + "</sub>&nbsp;"); return;
+        }
+        if (cmd === "table") {
+          const m = (prompt("Rows x columns (for example 3x4)", "3x3") || "").match(/(\d+)\D+(\d+)/); if (!m) return;
+          const r = Math.min(+m[1], 30), c = Math.min(+m[2], 12); if (!r || !c) return;
+          let t = "<table>"; for (let i = 0; i < r; i++) { t += "<tr>"; for (let j = 0; j < c; j++) t += (i ? "<td>" : "<th>") + "&nbsp;" + (i ? "</td>" : "</th>"); t += "</tr>"; }
+          placeCaret(); document.execCommand("insertHTML", false, t + "</table><p><br></p>"); return;
+        }
+        if (cmd === "image") {
+          const sel = getSelection();
+          saved = sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+          imgIn.click(); return;
+        }
+        ed.focus();
+        if (cmd === "heading") document.execCommand("formatBlock", false, document.queryCommandValue("formatBlock").toLowerCase() === "h3" ? "div" : "h3");
+        else document.execCommand(cmd, false, null);
+      };
+      tb.append(b);
+    });
+    const esc = x => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    function placeCaret() {
+      ed.focus(); const sel = getSelection();
+      if (!sel.rangeCount || !ed.contains(sel.anchorNode)) { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
+    }
+    const sym = h("div", "symbols");
+    SYMS.forEach(([name, chars]) => {
+      sym.append(h("small", "", name));
+      const row = h("div", "symrow");
+      chars.split(" ").forEach(ch => {
+        const b = h("button", "sy", ch); b.type = "button"; b.title = ch;
+        b.onmousedown = e => e.preventDefault();
+        b.onclick = () => { placeCaret(); document.execCommand("insertText", false, ch); };
+        row.append(b);
+      });
+      sym.append(row);
+    });
+    const bar = h("div", "imgbar"); let cur = null;
+    bar.append(h("span", "", "Picture size:"));
+    [["Small", "25"], ["Medium", "50"], ["Large", "75"], ["Full", "100"]].forEach(([l, v]) => {
+      const b = h("button", "tb", l); b.type = "button";
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = () => { if (cur) cur.dataset.size = v; };
+      bar.append(b);
+    });
+    const rm = h("button", "tb", "Remove picture"); rm.type = "button";
+    rm.onclick = () => { if (cur) { cur.remove(); cur = null; bar.classList.remove("on"); } };
+    bar.append(rm);
+    ed.addEventListener("click", e => {
+      ed.querySelectorAll("img.sel").forEach(i => i.classList.remove("sel"));
+      if (e.target.tagName === "IMG") { cur = e.target; cur.classList.add("sel"); bar.classList.add("on"); }
+      else { cur = null; bar.classList.remove("on"); }
+    });
+    ed.addEventListener("paste", e => {
+      e.preventDefault();
+      const cd = e.clipboardData, html = cd.getData("text/html");
+      const pic = [...(cd.files || [])].find(f => f.type.startsWith("image/"));
+      if (pic) { saved = null; const sel = getSelection(); if (sel.rangeCount) saved = sel.getRangeAt(0).cloneRange(); putImage(pic); return; }
+      if (html) {
+        const box = h("div");
+        box.append(cleanNodes(new DOMParser().parseFromString(html, "text/html").body));
+        document.execCommand("insertHTML", false, box.innerHTML);
+      } else document.execCommand("insertText", false, fixSym(cd.getData("text/plain")));
+    });
+    const s = h("button", "save", "Save topic"), c = h("button", "cancel", "Cancel");
+    s.type = "submit"; c.type = "button";
+    if (old) { title.value = old.title; ed.innerHTML = noteHTML(old.note); s.textContent = "Save changes"; }
+    row.append(s, c); f.append(title, tb, sym, bar, ed, imgIn, row);
+    f.onsubmit = e => {
+      e.preventDefault();
+      if (!ed.innerText.trim()) { ed.focus(); return; }
+      const box = h("div"); box.append(cleanNodes(ed));
+      const t = { title: title.value.trim(), note: box.innerHTML };
+      const arr = base[key] = base[key] || [], i = old ? arr.indexOf(old) : -1;
+      if (i >= 0) arr[i] = t; else arr.push(t);   // an edited topic stays in its place
+      save(); draw(false);
+    };
+    c.onclick = () => draw(false);
+    setTimeout(() => title.focus(), 0);
+    return f;
+  }
+  plus.onclick = () => { setOpen(d, true); draw(true); };
+  reg[key] = { parents, d, draw, topicDs };
+  draw(false);
+  return d.item;
+}
+
+const app = document.getElementById("app");
+const ALL = []; // [{key, cls, term, sub}]
+LEVELS.forEach(lv => {
+  const sec = h("section", "level"); sec.id = lv.id;
+  sec.append(h("h2", "", lv.name));
+  lv.classes.forEach(cls => {
+    const c = dropdown("class", cls);
+    TERMS.forEach(term => {
+      const t = dropdown("term", term);
+      lv.subjects.forEach(sub => {
+        const key = [cls, term, sub].join("|");
+        ALL.push({ key, cls, term, sub });
+        t.body.append(subject(key, sub, [c, t]));
+      });
+      c.body.append(t.item);
+    });
+    sec.append(c.item);
+  });
+  app.append(sec);
+});
+
+// Timetable (edit in the browser, then download notes.json to share)
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const SLOTS = ["4:00pm – 5:30pm", "5:30pm – 6:30pm"];
+const ttGet = id => (base._timetable || {})[id] || "";
+const ttBox = document.getElementById("ttTable"), ttBtn = document.getElementById("ttEdit"), ttSec = document.getElementById("timetable");
+let ttEditing = false;
+function drawTT() {
+  ttBox.textContent = "";
+  const hr = h("tr"); hr.append(h("th", "", "Time"));
+  DAYS.forEach(d => hr.append(h("th", "", d)));
+  const th = h("thead"); th.append(hr); ttBox.append(th);
+  const tb = h("tbody");
+  SLOTS.forEach((slot, r) => {
+    const tr = h("tr"); tr.append(h("td", "time", slot));
+    DAYS.forEach((d, c) => {
+      const td = h("td", "", ttGet(r + "-" + c));
+      td.dataset.id = r + "-" + c;
+      if (ttEditing) td.contentEditable = "true";
+      tr.append(td);
+    });
+    tb.append(tr);
+  });
+  ttBox.append(tb);
+}
+if (ttBtn) ttBtn.onclick = () => {
+  if (ttEditing) {
+    base._timetable = base._timetable || {};
+    ttBox.querySelectorAll("td[data-id]").forEach(td => { base._timetable[td.dataset.id] = td.innerText.trim(); });
+    save();
+  }
+  ttEditing = !ttEditing;
+  ttSec.classList.toggle("editing", ttEditing);
+  ttBtn.classList.toggle("on", ttEditing);
+  ttBtn.textContent = ttEditing ? "Save timetable" : "Edit timetable";
+  document.getElementById("ttHint").textContent = ttEditing
+    ? "Tap any cell to type a teacher and class, then press Save timetable."
+    : "Evening lessons, Monday to Friday.";
+  drawTT();
+};
+drawTT();
+
+function redrawAll() {
+  Object.values(reg).forEach(r => { if (!r.d.body.querySelector("form")) r.draw(false); });
+  if (!ttEditing) drawTT();
+}
+async function loadBase() {
+  let j = null;
+  if (ADMIN && localStorage.getItem("bpa-unsaved") === "1") { // changes not yet saved to GitHub: carry on from the draft kept on this device
+    try { j = JSON.parse(localStorage.getItem("bpa-admin-draft") || "null"); } catch (e) {}
+  }
+  if (ADMIN && !j) { // newest copy straight from GitHub, so edits never start from an out-of-date file
+    const cfg = ghCfg();
+    if (cfg) { try { const r = await gh(cfg, "GET", "contents/notes.json", null, true); if (r.ok) j = JSON.parse(await r.text()); } catch (e) {} }
+  }
+  if (!j) { try { const r = await fetch("notes.json", { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) {} }
+  base = j || {};
+  redrawAll();
+}
+// Visitor counting (GoatCounter) is switched on from the admin panel; it only runs on the public homepage
+if (!ADMIN) fetch("config.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(c => {
+  if (c && /^[a-z0-9-]+$/i.test(c.goatcounter || "")) {
+    const s = document.createElement("script"); s.async = true;
+    s.dataset.goatcounter = "https://" + c.goatcounter + ".goatcounter.com/count"; s.src = "https://gc.zgo.at/count.js"; document.head.append(s);
+  }
+}).catch(() => {});
+function trackOpen(key, title) { // which notes get opened
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: "note/" + key.split("|").join("/") + "/" + title, title, event: true }); } catch (e) {}
+}
+
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
+  const sec = document.getElementById(b.dataset.go);
+  sec.scrollIntoView({ behavior: "smooth" });
+});
+
+// Search
+const q = document.getElementById("q"), results = document.getElementById("results");
+function openAt(key, idx) {
+  const r = reg[key];
+  r.parents.forEach(p => setOpen(p, true));
+  setOpen(r.d, true);
+  if (idx !== null) { setOpen(r.topicDs[idx], true); }
+  (idx !== null ? r.topicDs[idx].item : r.d.item).scrollIntoView({ behavior: "smooth", block: "center" });
+  results.hidden = true;
+}
+// Search matches the START of words (typing "ma" finds Mathematics, not "formal")
+const wordsOf = str => str.toLowerCase().split(/[^a-z0-9\u00C0-\uFFFF]+/).filter(Boolean);
+const startsMatch = (qs, ws) => qs.every(w => ws.some(x => x.startsWith(w)));
+const bodyWords = new WeakMap();
+function wordsT(t) { let w = bodyWords.get(t); if (!w) { w = wordsOf(plainT(t)); bodyWords.set(t, w); } return w; }
+if (q) q.addEventListener("input", () => {
+  const qs = wordsOf(q.value);
+  results.textContent = "";
+  if (!qs.length) { results.hidden = true; return; }
+  const heads = [], subs = [], bodies = [];
+  ALL.forEach(a => {
+    const pw = wordsOf(a.cls + " " + a.term + " " + a.sub);
+    topics(a.key).forEach((t, i) => {
+      const hw = pw.concat(wordsOf(t.title));
+      if (startsMatch(qs, hw)) heads.push({ a, i, t });
+      else if (startsMatch(qs, hw.concat(wordsT(t)))) bodies.push({ a, i, t });
+    });
+    if (startsMatch(qs, pw)) subs.push(a);
+  });
+  const tRow = x => ({ title: x.t.title, path: [x.a.cls, x.a.term, x.a.sub].join(" › "), key: x.a.key, i: x.i });
+  const rows = heads.slice(0, 12).map(tRow)
+    .concat(subs.slice(0, 12).map(a => ({ title: a.sub, path: [a.cls, a.term].join(" › "), key: a.key, i: null })))
+    .concat(bodies.slice(0, 12).map(tRow));
+  if (!rows.length) results.append(h("p", "empty", "  No matches. Type the first letters of a subject, topic or word."));
+  rows.forEach(r => {
+    const b = h("button"); b.type = "button";
+    b.append(h("b", "", r.title), h("small", "", r.path));
+    b.onclick = () => openAt(r.key, r.i);
+    results.append(b);
+  });
+  results.hidden = false;
+});
+
+// ---------- Admin panel: add, edit and delete notes, save them straight into notes.json on GitHub, see traffic ----------
+const $ = id => document.getElementById(id);
+const b64 = u => { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+const fromB64 = c => new TextDecoder().decode(Uint8Array.from(atob(c.replace(/\s/g, "")), ch => ch.charCodeAt(0)));
+function repoGuess() {
+  if (window.BPA_SOURCE) return window.BPA_SOURCE;
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/i); if (!m) return { owner: "", repo: "" };
+  const seg = location.pathname.split("/").filter(Boolean)[0];
+  return { owner: m[1], repo: seg && !/\.html?$/i.test(seg) ? seg : m[1] + ".github.io" };
+}
+const ghCfg = () => { try { return JSON.parse(localStorage.getItem("bpa-gh") || "null"); } catch (e) { return null; } };
+const gh = (cfg, method, path, body, raw) => fetch("https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + (path ? "/" + path : ""), {
+  method, headers: Object.assign({ Authorization: "Bearer " + cfg.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, body ? { "Content-Type": "application/json" } : {}),
+  body: body ? JSON.stringify(body) : undefined });
+const ghError = r => r.status === 401 ? "GitHub rejected the token. Open Admin and enter it again."
+  : r.status === 403 ? "GitHub says this token may not save here (it needs Contents: Read and write on this repository), or there were too many requests."
+  : r.status === 404 ? "GitHub could not find that repository or file. Check the owner and repository name." : "GitHub error " + r.status + ".";
+function refreshAdmin() {
+  if (!ADMIN) return;
+  const cfg = ghCfg(), unsaved = localStorage.getItem("bpa-unsaved") === "1", when = localStorage.getItem("bpa-lastsave");
+  $("gate").hidden = !!cfg; $("panel").hidden = !cfg;
+  $("saveBar").hidden = !(cfg && unsaved);
+  $("ghStatus").textContent = !cfg ? "" : unsaved ? "You have changes that are not saved to GitHub yet." : when ? "Last saved to GitHub: " + when + "." : "";
+}
+function buildLibrary(files) { // everything in the library, in the notes.json format
+  const lib = {};
+  ALL.forEach(a => { const l = topics(a.key); if (l.length) lib[a.key] = l.map(t => ({ title: t.title, note: files ? externalize(t.note, files) : t.note })); });
+  const tt = {}; SLOTS.forEach((s, r) => DAYS.forEach((d, c) => { const v = ttGet(r + "-" + c); if (v) tt[r + "-" + c] = v; }));
+  if (Object.keys(tt).length) lib._timetable = tt;
+  return lib;
+}
+let saving = false;
+async function saveToGitHub() {
+  const cfg = ghCfg(); if (!cfg) { openAdmin(); return; }
+  if (saving) return; saving = true; $("ghStatus").textContent = "Saving to GitHub...";
+  try {
+    let r = await gh(cfg, "GET", "contents/notes.json"), sha = null, remote = {};
+    if (r.status !== 404) {
+      if (!r.ok) throw new Error(ghError(r));
+      const j = await r.json(); sha = j.sha;
+      const text = j.content ? fromB64(j.content) : await (await gh(cfg, "GET", "contents/notes.json", null, true)).text();
+      try { remote = JSON.parse(text) || {}; } catch (e) {}
+    }
+    const files = {}, lib = buildLibrary(files), known = new Set(ALL.map(a => a.key));
+    Object.keys(remote).forEach(k => { if (k[0] !== "_" && !known.has(k) && Array.isArray(remote[k])) lib[k] = remote[k]; });
+    const gone = []; // safety check: topics that are on GitHub now but would disappear with this save
+    Object.keys(remote).forEach(k => { // a subject that ends up with fewer topics than GitHub has now (renaming a topic is fine)
+      if (!Array.isArray(remote[k])) return;
+      const cur = lib[k] || [], net = remote[k].length - cur.length;
+      if (net > 0) remote[k].filter(t => !cur.some(x => x.title === t.title)).slice(0, net).forEach(t => gone.push(k.split("|").join(" / ") + ": " + t.title));
+    });
+    if (gone.length && !confirm("This save will REMOVE " + gone.length + " topic(s) from GitHub:\n\n" + gone.slice(0, 6).join("\n") + (gone.length > 6 ? "\n...and " + (gone.length - 6) + " more" : "") + "\n\nOnly continue if you deleted them on purpose.")) { $("ghStatus").textContent = "Save cancelled. Nothing was changed on GitHub."; return; }
+    for (const name of Object.keys(files)) { // pictures are saved as their own files so notes.json stays small
+      if ((await gh(cfg, "GET", "contents/" + name)).status === 200) continue;
+      const up = await gh(cfg, "PUT", "contents/" + name, { message: "Add picture", content: files[name] });
+      if (!up.ok) throw new Error("A picture could not be uploaded. " + ghError(up));
+    }
+    const put = await gh(cfg, "PUT", "contents/notes.json", { message: "Update notes from the admin panel " + new Date().toISOString().slice(0, 16).replace("T", " "), content: b64(new TextEncoder().encode(JSON.stringify(lib, null, 2))), sha: sha || undefined });
+    if (!put.ok) throw new Error(put.status === 409 || put.status === 422 ? "notes.json changed on GitHub while saving. Tap Save to GitHub again." : ghError(put));
+    base = buildLibrary(null); localStorage.removeItem("bpa-admin-draft"); // what is on screen is now what is on GitHub
+    localStorage.removeItem("bpa-unsaved"); localStorage.setItem("bpa-lastsave", new Date().toLocaleString());
+    redrawAll();
+  } catch (e) { alert("Could not save to GitHub.\n" + (e.message || e)); }
+  finally { saving = false; refreshAdmin(); }
+}
+function openAdmin() {
+  const cfg = ghCfg(), g = repoGuess();
+  $("aOwner").value = cfg ? cfg.owner : g.owner; $("aRepo").value = cfg ? cfg.repo : g.repo;
+  $("aToken").value = ""; $("aToken").required = !cfg; $("aToken").placeholder = cfg ? "(saved on this device)" : "github_pat_...";
+  $("aErr").textContent = ""; $("adminDlg").showModal();
+}
+
+// ----- Traffic (GoatCounter, free and privacy-friendly) -----
+async function saveConfig(code) {
+  const cfg = ghCfg(); let sha;
+  const r = await gh(cfg, "GET", "contents/config.json");
+  if (r.ok) sha = (await r.json()).sha; else if (r.status !== 404) throw new Error(ghError(r));
+  const put = await gh(cfg, "PUT", "contents/config.json", { message: "Update site settings", content: b64(new TextEncoder().encode(JSON.stringify({ goatcounter: code }, null, 2))), sha });
+  if (!put.ok) throw new Error(ghError(put));
+}
+async function loadTraffic() {
+  const box = $("trafficBody"), cfg = ghCfg(); if (!box || !cfg) return;
+  box.textContent = "Loading...";
+  let code = "";
+  try { const r = await gh(cfg, "GET", "contents/config.json", null, true); if (r.ok) code = JSON.parse(await r.text()).goatcounter || ""; } catch (e) {}
+  box.textContent = "";
+  const setup = (msg) => {
+    const d = h("div"); d.append(h("p", "", msg || "Traffic counting is not switched on yet."));
+    const steps = h("ol"); [
+      "Go to goatcounter.com and create a free account. Choose a site code (for example brightpath).",
+      "In GoatCounter open Settings and turn on \"Allow adding visitor counts on your website\".",
+      "Type the site code below and tap Connect."].forEach(t => steps.append(h("li", "", t)));
+    const inp = h("input"); inp.placeholder = "Your GoatCounter code, e.g. brightpath"; const go = h("button", "save", "Connect"); go.type = "button";
+    const err = h("p", "err");
+    go.onclick = async () => {
+      const c = inp.value.trim().replace(/^https?:\/\//i, "").split(".")[0].toLowerCase();
+      if (!/^[a-z0-9-]{2,}$/.test(c)) { err.textContent = "Enter just the site code, such as brightpath."; return; }
+      err.textContent = "Saving..."; try { await saveConfig(c); loadTraffic(); } catch (e) { err.textContent = e.message || "Could not save."; }
+    };
+    d.append(steps, inp, go, err); box.append(d);
+  };
+  if (!code) { setup(); return; }
+  const base = "https://" + code + ".goatcounter.com/counter/TOTAL.json", today = new Date().toISOString().slice(0, 10);
+  const periods = [["Today", "?start=" + today], ["Last 7 days", "?start=week"], ["Last 30 days", "?start=month"], ["All time", ""]];
+  try {
+    const res = await Promise.all(periods.map(async ([, q]) => { const r = await fetch(base + q); if (r.status === 404) return { count: "0" }; if (!r.ok) throw new Error(String(r.status)); return r.json(); }));
+    const grid = h("div", "stats");
+    periods.forEach(([name], i) => { const c = h("div", "stat"); c.append(h("b", "", res[i].count || "0"), h("span", "", name)); grid.append(c); });
+    const link = h("a", "", "Open the full report (pages, notes opened, countries)"); link.href = "https://" + code + ".goatcounter.com"; link.target = "_blank"; link.rel = "noopener";
+    const note = h("p", "muted", "Page views counted by GoatCounter. Each time someone opens a note it is also recorded, so the full report shows the most-read notes.");
+    const chg = h("button", "tb", "Change code"); chg.type = "button"; chg.onclick = () => { box.textContent = ""; setup("Enter a different GoatCounter code."); };
+    box.append(grid, link, note, chg);
+  } catch (e) { setup("Could not read the counts (" + (e.message || "error") + "). In GoatCounter, turn on \"Allow adding visitor counts on your website\" in Settings, or enter the code again."); }
+}
+
+if (ADMIN) {
+  $("backBtn") && ($("backBtn").onclick = () => { location.href = "./"; });
+  $("aCancel").onclick = () => $("adminDlg").close();
+  $("gateBtn").onclick = openAdmin;
+  $("adminForm").onsubmit = async e => {
+    e.preventDefault();
+    const old = ghCfg(), cfg = { owner: $("aOwner").value.trim(), repo: $("aRepo").value.trim(), token: $("aToken").value.trim() || (old && old.token) || "" };
+    $("aErr").textContent = "Checking...";
+    try {
+      const r = await gh(cfg, "GET", "");
+      if (!r.ok) throw new Error(ghError(r));
+      if (!((await r.json()).permissions || {}).push) throw new Error("This token can read the repository but not save to it. Give it Contents: Read and write.");
+      localStorage.setItem("bpa-gh", JSON.stringify(cfg)); try { localStorage.skipgc = "t"; } catch (e2) {} // keep your own visits out of the traffic count
+      $("adminDlg").close(); refreshAdmin(); await loadBase(); loadTraffic();
+    } catch (err) { $("aErr").textContent = err.message || "Could not connect."; }
+  };
+  $("signOutBtn").onclick = () => { localStorage.removeItem("bpa-gh"); base = {}; redrawAll(); refreshAdmin(); };
+  $("ghSave").onclick = saveToGitHub; $("saveBarBtn").onclick = saveToGitHub;
+  $("backupBtn").onclick = () => download("bright-path-backup-" + new Date().toISOString().slice(0, 10) + ".json", new Blob([JSON.stringify(buildLibrary(null), null, 2)], { type: "application/json" }));
+  refreshAdmin();
+  if (ghCfg()) loadBase().then(loadTraffic); else openAdmin();
+} else {
+  loadBase();
+  // Install as an app
+  let installEvt = null; const installBtn = $("install");
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if (installBtn) installBtn.hidden = false; });
+  if (installBtn) installBtn.onclick = () => { if (installEvt) { installEvt.prompt(); installEvt = null; installBtn.hidden = true; } };
+  window.addEventListener("appinstalled", () => { if (installBtn) installBtn.hidden = true; });
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone && $("iosHint")) $("iosHint").hidden = false;
+}
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Panel | Bright Path Academy</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a2a66">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bright Path">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="Bright Path Academy logo">
+  <div><h1>Admin Panel</h1><small>Bright Path Academy</small></div>
+  <a class="adminlink" href="./">&larr; Library</a>
+</header>
+
+<div class="adm">
+  <section class="card" id="gate">
+    <h2>Admin sign in</h2>
+    <p>Only the admin can add, edit or delete notes or see traffic. Sign in with your GitHub access token.</p>
+    <button class="save" id="gateBtn" type="button">Sign in</button>
+    <details style="margin-top:12px"><summary>How to get the token (once)</summary>
+      <ol>
+        <li>On github.com open your profile picture &rarr; Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; Fine-grained tokens &rarr; Generate new token.</li>
+        <li>Name it "Bright Path admin" and pick an expiry date.</li>
+        <li>Under Repository access choose "Only select repositories" and pick the repository this site lives in.</li>
+        <li>Under Permissions &rarr; Repository permissions set <b>Contents</b> to "Read and write".</li>
+        <li>Tap Generate token and copy it. Paste it here. It is stored only on this device.</li>
+      </ol>
+    </details>
+  </section>
+
+  <div id="panel" hidden>
+    <section class="card" id="traffic">
+      <h2>Traffic</h2>
+      <div id="trafficBody"></div>
+    </section>
+    <section class="card">
+      <h2>Notes and timetable</h2>
+      <p style="margin:0">Open a class, term and subject below. Use <b>+</b> to add a topic, and <b>Edit</b> or <b>Delete</b> beside a topic. Nothing goes live until you tap <b>Save to GitHub</b>.</p>
+    </section>
+  </div>
+</div>
+
+<div id="panel2" hidden></div>
+
+<section class="tt" id="timetable">
+  <div class="tt-top"><h2>Weekly timetable</h2><button class="tt-btn" id="ttEdit" type="button">Edit timetable</button></div>
+  <div class="tt-wrap"><table id="ttTable"></table></div>
+  <p class="tt-hint" id="ttHint">Evening lessons, Monday to Friday.</p>
+</section>
+
+<main id="app"></main>
+<footer>
+  <div>&copy; Bright Path Academy Digital Library &middot; <span style="opacity:.7">Admin &middot; Version 22</span></div>
+  <p id="ghStatus" style="margin:8px 0;font-size:.9rem"></p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+    <button class="export" id="ghSave" type="button">Save to GitHub</button>
+    <button class="export" id="backupBtn" type="button">Download backup</button>
+    <button class="export" id="signOutBtn" type="button">Sign out</button>
+  </div>
+</footer>
+
+<div id="saveBar" hidden><span>You have changes that are not on GitHub yet.</span><button id="saveBarBtn" type="button">Save to GitHub</button></div>
+
+<dialog id="adminDlg">
+  <form id="adminForm">
+    <h3>Admin sign in</h3>
+    <p>Repository owner</p><input id="aOwner" required autocomplete="off">
+    <p>Repository name</p><input id="aRepo" required autocomplete="off">
+    <p>Access token (stays on this device only)</p><input id="aToken" type="password" autocomplete="off" placeholder="github_pat_...">
+    <p id="aErr"></p>
+    <div class="row"><button class="save" type="submit">Sign in</button><button class="cancel" type="button" id="aCancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<script>window.BPA_MODE = "admin";</script>
+<script src="app.js"></script>
+</body>
+</html>

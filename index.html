@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bright Path Academy | Digital Library</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a2a66">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bright Path">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash" hidden aria-hidden="true"><video id="splashVid" muted playsinline preload="none" poster="splash-poster.jpg"></video><button id="splashSkip" type="button">Skip</button></div>
+<script>
+// Opening animation: plays once each time the installed app is opened. In a normal browser tab add ?splash to the address to preview it.
+(function () {
+  var inApp = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+    (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches)) || navigator.standalone === true;
+  var force = /[?&]splash\b/.test(location.search), seen = false;
+  try { seen = sessionStorage.getItem("bpa-splash") === "1"; } catch (e) {}
+  if (!(inApp || force) || (seen && !force)) return;
+  var box = document.getElementById("splash"), v = document.getElementById("splashVid"), done = false;
+  function end() {
+    if (done) return; done = true;
+    try { sessionStorage.setItem("bpa-splash", "1"); } catch (e) {}
+    box.classList.add("out"); setTimeout(function () { box.remove(); }, 450);
+  }
+  box.hidden = false;
+  document.getElementById("splashSkip").onclick = end;
+  v.onended = end; v.onerror = end;
+  v.src = "splash.mp4";
+  var p = v.play(); if (p && p.catch) p.catch(end);
+  setTimeout(end, 6000);   // never get stuck on the opening screen
+})();
+</script>
+<header>
+  <img src="icon.png" alt="Bright Path Academy logo">
+  <div><h1>Bright Path Academy</h1><small>Digital Library</small></div>
+  <a class="adminlink" href="admin.html">Admin</a>
+</header>
+
+<section class="hero"><div class="hero-in">
+  <div>
+    <h2>Lesson notes, all in one place</h2>
+    <p>Pick a class, term and subject to open the notes for today's lesson.</p>
+    <div class="cards">
+      <button class="card jss" data-go="junior"><div><b>Junior Secondary</b><span>JSS 1 – JSS 3</span></div><i>&rarr;</i></button>
+      <button class="card sss" data-go="senior"><div><b>Senior Secondary</b><span>SS 1 – SS 3</span></div><i>&rarr;</i></button>
+    </div>
+    <div class="search"><input id="q" type="search" placeholder="Search for a subject, term, or topic..." aria-label="Search notes" autocomplete="off"><div id="results" hidden></div></div>
+  </div>
+  <img class="hero-img" src="hero.jpg" alt="Student smiling while writing notes in the library">
+</div></section>
+
+<section class="tt" id="timetable">
+  <div class="tt-top"><h2>Weekly timetable</h2></div>
+  <div class="tt-wrap"><table id="ttTable"></table></div>
+  <p class="tt-hint" id="ttHint">Evening lessons, Monday to Friday.</p>
+</section>
+
+<main id="app"></main>
+<footer>
+  <div>&copy; Bright Path Academy Digital Library &middot; <span style="opacity:.7">Version 23 (Opening animation)</span></div>
+  <p style="margin-top:12px"><button class="export" id="install" type="button" hidden>Install app</button></p>
+  <p id="iosHint" hidden>To install on iPhone or iPad: tap Share, then Add to Home Screen.</p>
+</footer>
+
+<script>window.BPA_MODE = "view";</script>
+<script src="app.js"></script>
+</body>
+</html>
