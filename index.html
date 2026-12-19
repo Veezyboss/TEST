@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bright Path Academy | Digital Library</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a2a66">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bright Path">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{--navy:#0a2a66;--navy2:#143c8c;--gold:#f6b816;--soft:#f1f5fb;--ink:#1c2a44;--line:#d9e1ef}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,"Noto Sans","Noto Sans Math","Noto Sans Symbols","Noto Sans Symbols 2","Cambria Math","Apple Symbols","DejaVu Sans",sans-serif;color:var(--ink);background:#fff;line-height:1.5}
+h1,h2,.serif{font-family:Georgia,"Times New Roman",serif}
+header{display:flex;align-items:center;gap:14px;padding:12px 24px;background:#fff;border-bottom:4px solid var(--gold);box-shadow:0 2px 10px rgba(10,42,102,.08);position:sticky;top:0;z-index:5}
+header img{height:56px;width:auto}
+header h1{margin:0;font-size:clamp(1.3rem,4vw,2rem);color:var(--navy);letter-spacing:.5px;text-transform:uppercase}
+header small{display:block;font:600 .75rem "Segoe UI",sans-serif;letter-spacing:3px;color:#666;text-transform:uppercase}
+.hero{background:#fff;border-bottom:1px solid var(--line);overflow:hidden}
+.hero-in{max-width:1200px;margin:0 auto;padding:24px 24px 0;display:grid;grid-template-columns:1fr 1.25fr;gap:0;align-items:center}
+.hero p{max-width:520px;margin:0 0 24px;font-size:1.1rem;color:#44506a}
+.hero h2{margin:0 0 10px;font-size:clamp(1.8rem,5vw,2.8rem);color:var(--navy);line-height:1.15}
+.hero-img{width:calc(100% + 60px);margin-left:-60px;display:block;mix-blend-mode:multiply}
+.cards{display:flex;gap:16px;flex-wrap:wrap}
+.search{margin-top:22px;position:relative}
+.search input{padding:15px 20px 15px 48px;border-radius:40px;font-size:1rem;box-shadow:0 2px 8px rgba(10,42,102,.1)}
+.search::before{content:"\1F50D";position:absolute;left:18px;top:13px;font-size:1.1rem}
+#results{margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:14px;max-height:340px;overflow:auto}
+#results[hidden]{display:none}
+#results button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 16px;font:inherit;cursor:pointer}
+#results button:hover{background:var(--soft)}
+#results small{display:block;color:#6a768d}
+#results b{color:var(--navy)}
+@media(max-width:760px){.hero-in{grid-template-columns:1fr;padding-top:0}.hero-img{order:-1;width:calc(100% + 48px);margin:0 -24px}.hero-in>div{padding:0 0 28px}}
+.card{flex:1 1 200px;max-width:300px;padding:22px 26px;border:0;border-radius:16px;cursor:pointer;text-align:left;font:inherit;display:flex;justify-content:space-between;align-items:center;box-shadow:0 6px 18px rgba(10,42,102,.2)}
+.card b{display:block;font:700 1.35rem Georgia,serif}
+.card span{font-size:.95rem;opacity:.9}
+.card i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700}
+.jss{background:var(--navy);color:#fff}.jss i{background:var(--gold);color:var(--navy)}
+.sss{background:var(--gold);color:var(--navy)}.sss i{background:var(--navy);color:#fff}
+main{max-width:860px;margin:0 auto;padding:32px 16px 60px}
+.level{margin-bottom:30px;scroll-margin-top:90px}
+.level>h2{margin:0 0 12px;color:var(--navy);font-size:1.6rem;padding-left:12px;border-left:6px solid var(--gold)}
+.item{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:#fff;overflow:hidden}
+.head{display:flex;align-items:stretch}
+.tog{flex:1;text-align:left;background:none;border:0;padding:13px 16px;font:inherit;font-weight:600;color:var(--navy);cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.tog::after{content:"\25BE";color:var(--gold);transition:transform .2s}
+.open>.head>.tog::after{transform:rotate(180deg)}
+.class>.head{background:var(--navy)}.class>.head .tog{color:#fff;font-size:1.1rem}
+.term>.head{background:var(--soft)}
+.body{padding:4px 12px 12px 18px}
+.body[hidden]{display:none}
+.plus{width:44px;border:0;background:var(--gold);color:var(--navy);font:700 1.5rem/1 sans-serif;cursor:pointer}
+.plus:hover,.card:hover{filter:brightness(1.06)}
+.topic{border-left:3px solid var(--gold);margin:6px 0;background:#fafcff}
+.topic .head .tog::after{content:"\25B8"}
+.topic.open .head .tog::after{transform:rotate(90deg)}
+.del{border:0;background:none;color:#a33;font-weight:600;font-size:.85rem;font-family:inherit;cursor:pointer;padding:0 12px}
+.del.ed{color:var(--navy2)}
+.del:hover{text-decoration:underline}
+.note{padding:12px 16px;white-space:pre-wrap;cursor:pointer;border-top:1px dashed var(--line);background:#fff}
+.empty{color:#7a869c;font-size:.92rem;margin:8px 0}
+form{background:var(--soft);padding:12px;border-radius:10px;margin:8px 0;display:grid;gap:8px}
+input,textarea{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;width:100%}
+textarea{min-height:160px;resize:vertical}
+.row{display:flex;gap:8px}
+.row button{padding:9px 18px;border-radius:8px;border:0;font:inherit;font-weight:600;cursor:pointer}
+.save{background:var(--navy);color:#fff}.cancel{background:#fff;border:1px solid var(--line)!important}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.tt{max-width:1000px;margin:0 auto;padding:32px 16px 0;scroll-margin-top:90px}
+.tt-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tt h2{margin:0;color:var(--navy);font-size:1.6rem;padding-left:12px;border-left:6px solid var(--gold)}
+.tt-btn{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:9px 18px;font:inherit;font-weight:600;cursor:pointer}
+.tt-btn.on{background:var(--gold);color:var(--navy)}
+.tt-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.tt table{width:100%;border-collapse:collapse;min-width:680px}
+.tt th{background:var(--navy);color:#fff;padding:12px;border-bottom:3px solid var(--gold);font-weight:600}
+.tt td{border:1px solid var(--line);padding:12px;height:76px;vertical-align:top;white-space:pre-wrap;min-width:120px}
+.tt td.time{background:var(--soft);font-weight:700;color:var(--navy);white-space:nowrap;min-width:140px}
+.tt.editing td[contenteditable]{background:#fffbea;outline:2px dashed var(--gold);outline-offset:-4px}
+.tt-hint{font-size:.9rem;color:#6a768d;margin:8px 2px 0}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap}
+.tb{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit;font-size:.9rem;color:var(--navy)}
+.tb:hover{background:var(--gold)}
+.editor{min-height:180px;max-height:50vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;outline:none}
+.editor:focus{border-color:var(--navy);box-shadow:0 0 0 2px var(--gold)}
+.editor:empty::before{content:attr(data-ph);color:#8a95aa}
+.editor ul,.editor ol,.note ul,.note ol{margin:6px 0 6px 22px;padding:0}
+.editor h3,.note h3{margin:8px 0 4px;color:var(--navy);font-size:1.1rem}
+.editor img,.note img{max-width:100%;height:auto;border-radius:8px;margin:6px 0;display:block}
+.editor img{cursor:pointer}
+.editor img.sel{outline:3px solid var(--gold)}
+img[data-size="25"]{width:25%}img[data-size="50"]{width:50%}img[data-size="75"]{width:75%}img[data-size="100"]{width:100%}
+.imgbar{display:none;gap:6px;align-items:center;flex-wrap:wrap;font-size:.85rem;color:var(--navy)}
+.imgbar.on{display:flex}
+.note.rich{white-space:normal;overflow-x:auto}
+sup,sub{line-height:0}
+.editor table,.note table{border-collapse:collapse;margin:8px 0}
+.editor td,.editor th,.note td,.note th{border:1px solid #9fb0cf;padding:6px 10px;min-width:48px;vertical-align:top}
+.editor th,.note th{background:var(--soft);color:var(--navy)}
+.symbols{display:none;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;max-height:210px;overflow:auto}
+.symbols.on{display:block}
+.symbols small{display:block;color:#6a768d;font-weight:600;margin:6px 0 2px}
+.symrow{display:flex;flex-wrap:wrap;gap:4px}
+.sy{min-width:38px;height:38px;border:1px solid var(--line);background:var(--soft);border-radius:8px;font-size:1.1rem;cursor:pointer;color:var(--navy)}
+.sy{padding:0 8px;font-family:inherit}
+.tb{font-family:inherit}
+.sy:hover{background:var(--gold)}
+.note.rich p,.note.rich div{margin:0 0 6px}
+footer{text-align:center;padding:24px 16px;background:var(--navy);color:#fff;font-size:.9rem}
+footer p{max-width:560px;margin:8px auto 14px;opacity:.85}
+.export{background:var(--gold);color:var(--navy);border:0;border-radius:8px;padding:10px 20px;font:inherit;font-weight:700;cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="Bright Path Academy logo">
+  <div><h1>Bright Path Academy</h1><small>Digital Library</small></div>
+</header>
+
+<section class="hero"><div class="hero-in">
+  <div>
+    <h2>Lesson notes, all in one place</h2>
+    <p>Pick a class, term and subject to open the notes for today's lesson.</p>
+    <div class="cards">
+      <button class="card jss" data-go="junior"><div><b>Junior Secondary</b><span>JSS 1 – JSS 3</span></div><i>&rarr;</i></button>
+      <button class="card sss" data-go="senior"><div><b>Senior Secondary</b><span>SS 1 – SS 3</span></div><i>&rarr;</i></button>
+    </div>
+    <div class="search"><input id="q" type="search" placeholder="Search for a subject, term, or topic..." aria-label="Search notes" autocomplete="off"><div id="results" hidden></div></div>
+  </div>
+  <img class="hero-img" src="hero.jpg" alt="Student smiling while writing notes in the library">
+</div></section>
+
+<section class="tt" id="timetable">
+  <div class="tt-top"><h2>Weekly timetable</h2><button class="tt-btn" id="ttEdit" type="button">Edit timetable</button></div>
+  <div class="tt-wrap"><table id="ttTable"></table></div>
+  <p class="tt-hint" id="ttHint">Evening lessons, Monday to Friday.</p>
+</section>
+
+<main id="app"></main>
+<footer>
+  <div>&copy; Bright Path Academy Digital Library &middot; <span style="opacity:.7">Version 17 (Full screen)</span></div>
+  <p>Topics and timetable changes are saved in this browser. To share them with every teacher, tap the button below and upload the result to GitHub. If you added pictures you get a zip: unzip it, then upload <b>notes.json</b> and the pictures inside its <b>images</b> folder.</p>
+  <button class="export" id="export" type="button">Download notes.json</button>
+  <p style="margin-top:16px"><button class="export" id="install" type="button" hidden>Install app</button></p>
+  <p id="iosHint" hidden>To install on iPhone or iPad: tap Share, then Add to Home Screen.</p>
+</footer>
+
+<script>
+const TERMS = ["First term", "Second term", "Third term"];
+const LEVELS = [
+  { id: "junior", name: "Junior Secondary", classes: ["JSS 1", "JSS 2", "JSS 3"],
+    subjects: ["Mathematics", "English", "Integrated Science", "Citizenship and Heritage", "Business Studies"] },
+  { id: "senior", name: "Senior Secondary", classes: ["SS 1", "SS 2", "SS 3"],
+    subjects: ["Mathematics", "English", "Literature", "Commerce", "Account", "Economics", "Physics", "Chemistry", "Biology"] }
+];
+
+// Shared notes live in notes.json (in the GitHub repo). Extra topics added in a browser are kept locally.
+let base = {}, local = { add: {}, hide: [], tt: {} };
+try { local = Object.assign(local, JSON.parse(localStorage.getItem("bpa-notes-v2") || "{}")); } catch (e) {}
+local.tt = local.tt || {};
+const save = () => { try { localStorage.setItem("bpa-notes-v2", JSON.stringify(local)); } catch (e) { alert("Could not save: this browser's storage is full. Tap Download notes.json now, then remove some pictures."); } };
+const sig = (k, t) => k + "::" + t.title;
+function topics(key) {
+  const seen = new Set(), out = [];
+  [...(base[key] || []).filter(t => !local.hide.includes(sig(key, t))), ...(local.add[key] || [])].forEach(t => {
+    const s = sig(key, t);
+    if (!seen.has(s)) { seen.add(s); out.push(t); }
+  });
+  return out;
+}
+
+function h(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function setOpen(d, open) { d.body.hidden = !open; d.item.classList.toggle("open", open); if (d.onToggle) d.onToggle(open); }
+function dropdown(cls, title) {
+  const item = h("div", "item " + cls), head = h("div", "head");
+  const btn = h("button", "tog", title), body = h("div", "body");
+  btn.type = "button"; body.hidden = true;
+  const d = { item, head, body };
+  btn.onclick = () => setOpen(d, body.hidden);
+  head.append(btn); item.append(head, body);
+  return d;
+}
+
+// Rich text: keep bold, italic, underline, lists and headings; strip everything else
+const isHtml = n => /<\/?[a-z][^>]*>/i.test(n);
+function cleanNodes(root) {
+  const out = document.createDocumentFragment();
+  root.childNodes.forEach(n => {
+    if (n.nodeType === 3) { out.append(fixSym(n.textContent)); return; }
+    if (n.nodeType !== 1) return;
+    const tag = n.tagName;
+    if (/^(SCRIPT|STYLE|META|TITLE|HEAD|LINK|IFRAME|OBJECT)$/.test(tag)) return;
+    if (tag === "IMG") {
+      const src = n.getAttribute("src") || "";
+      if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(src) || /^images\/[\w\-. ]+$/i.test(src)) {
+        const im = document.createElement("img"); im.src = src; im.alt = "Note picture";
+        const sz = n.getAttribute("data-size") || ""; if (/^(25|50|75|100)$/.test(sz)) im.dataset.size = sz;
+        out.append(im);
+      }
+      return;
+    }
+    if (tag === "BR") { out.append(document.createElement("br")); return; }
+    const st = n.style || {};
+    let el = cleanNodes(n);
+    const wrap = t => { const e = document.createElement(t); e.append(el); el = e; };
+    const fw = st.fontWeight || "";
+    const bold = /^(600|700|800|900|bold|bolder)$/.test(fw) || ((tag === "B" || tag === "STRONG") && !/^(normal|400)$/.test(fw));
+    const ital = tag === "I" || tag === "EM" || st.fontStyle === "italic";
+    const under = tag === "U" || /underline/.test(st.textDecoration || "") || /underline/.test(st.textDecorationLine || "");
+    const va = st.verticalAlign || "";
+    if (bold) wrap("b"); if (ital) wrap("i"); if (under) wrap("u");
+    const block = { UL: "ul", OL: "ol", LI: "li", P: "p", DIV: "div", H1: "h3", H2: "h3", H3: "h3", H4: "h3", H5: "h3", H6: "h3", TABLE: "table", THEAD: "thead", TBODY: "tbody", TFOOT: "tfoot", TR: "tr", TD: "td", TH: "th" }[tag];
+    if (tag === "SUP" || va === "super") wrap("sup"); else if (tag === "SUB" || va === "sub") wrap("sub");
+    if (block) wrap(block);
+    if (block === "td" || block === "th") ["colspan", "rowspan"].forEach(k => { const v = n.getAttribute(k); if (/^\d{1,2}$/.test(v || "")) el.setAttribute(k, v); });
+    out.append(el);
+  });
+  return out;
+}
+function noteHTML(n) {
+  const box = document.createElement("div");
+  if (isHtml(n)) box.append(cleanNodes(new DOMParser().parseFromString(n, "text/html").body));
+  else box.innerHTML = fixSym(n).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+  return box.innerHTML;
+}
+const pc = new WeakMap();
+function plainT(t) {
+  let p = pc.get(t);
+  if (p === undefined) {
+    p = isHtml(t.note) ? t.note.replace(/<img[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : t.note;
+    pc.set(t, p);
+  }
+  return p;
+}
+
+// Pictures are saved as separate files (images/...) when you download, so they load only when a note is opened
+function hash53(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+function externalize(note, files) {
+  if (!isHtml(note)) return note;
+  return note.replace(/src="data:image\/(png|jpeg|jpg|gif|webp);base64,([A-Za-z0-9+\/=]+)"/g, (m, ext, b64) => {
+    const name = "images/img-" + hash53(b64) + "." + (ext === "jpeg" ? "jpg" : ext);
+    if (files) files[name] = b64;
+    return 'src="' + name + '"';
+  });
+}
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(d) { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(entries) { // plain (uncompressed) zip
+  const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+  entries.forEach(e => {
+    const nm = enc.encode(e.name), crc = crc32(e.data), size = e.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(12, 0x21, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true); lh.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(lh.buffer), nm, e.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(14, 0x21, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), nm);
+    offset += 30 + nm.length + size;
+  });
+  const cd = central.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cd, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+function download(name, blob) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const SYMS = [
+  ["Number bases (tap after the number)", "\u2082 \u2083 \u2084 \u2085 \u2086 \u2087 \u2088 \u2089 \u2081\u2080 \u2081\u2081 \u2081\u2082 \u2081\u2086"],
+  ["Hexadecimal digits", "A B C D E F"],
+  ["Operations", "+ \u2212 \u00D7 \u00F7 \u00B1 \u2213 = \u2260 \u2248 \u2261 < > \u2264 \u2265 \u226A \u226B \u221D \u00B7 \u2218"],
+  ["Powers and roots", "\u00B2 \u00B3 \u207F \u207B\u00B9 \u221A \u221B \u221C \u2070 \u00B9 \u2074 \u2075 \u2076 \u2077 \u2078 \u2079 \u207A \u207B \u207C \u207D \u207E \u02E3 \u02B8 \u1DBB \u2071"],
+  ["Subscripts (numbers, letters, signs)", "\u2080 \u2081 \u2082 \u2083 \u2084 \u2085 \u2086 \u2087 \u2088 \u2089 \u208A \u208B \u2099 \u2093 \u2090 \u2091 \u2092 \u2095 \u2096 \u2097 \u2098 \u209A \u209B \u209C \u208C \u208D \u208E"],
+  ["Fractions", "\u00BD \u2153 \u2154 \u00BC \u00BE \u2155 \u2156 \u2157 \u2158 \u2159 \u215B \u215C \u215D \u215E \u2044"],
+  ["Sets and logic", "\u2208 \u2209 \u222A \u2229 \u2282 \u2286 \u2283 \u2287 \u2205 \u2234 \u2235 \u2200 \u2203 \u00AC \u2227 \u2228 \u2115 \u2124 \u211A \u211D \u2102"],
+  ["Geometry", "\u00B0 \u2032 \u2033 \u2220 \u22A5 \u2225 \u25B3 \u2245 \u223C \u25A1 \u25CB \u2312"],
+  ["Greek letters", "\u03B1 \u03B2 \u03B3 \u03B4 \u03B5 \u03B8 \u03BB \u03BC \u03C0 \u03C1 \u03C3 \u03C4 \u03C6 \u03C9 \u0394 \u0398 \u039B \u03A0 \u03A3 \u03A6 \u03A9"],
+  ["Physics signs", "Δ ∇ ∂ ∫ ∮ ∝ ≈ ± × ÷ · ∥ ⊥ ∠ → ← ↑ ↓ ⇄ ∞ ℏ ℓ Å µ Ω θ φ λ ν ρ σ τ ω η ε"],
+  ["Physics units", "m/s m/s² m·s⁻¹ m·s⁻² N·m N·m⁻² kg·m⁻³ J·kg⁻¹ J/s °C K kΩ µF µm nm kHz MHz GHz mA kV µC"],
+  ["Chemistry arrows and heat", "→ ⇌ ⇄ ⟶ ⇒ ↑ ↓ Δ ⟷"],
+  ["Chemistry charges and states", "⁺ ⁻ ²⁺ ²⁻ ³⁺ ³⁻ ⁴⁺ ⁴⁻ (s) (l) (g) (aq)"],
+  ["Chemistry other", "· • ° ⊕ ⊖ ΔH ΔH° [ ] ( ) ‰ Å"],
+  ["Calculus, arrows and other", "\u2211 \u220F \u222B \u222C \u2202 \u2207 \u221E % \u2030 \u2192 \u2190 \u2194 \u21D2 \u21D4 \u2191 \u2193 \u230A \u230B \u2308 \u2309 | \u2016 \u27E8 \u27E9 \u2022"],
+  ["Money", "\u20A6 $ \u00A3 \u20AC"]
+];
+
+const SYM_FONT = (() => {
+  const m = { 0xB1: "±", 0xB4: "×", 0xB8: "÷", 0xB9: "≠", 0xBB: "≈", 0xA3: "≤", 0xB3: "≥", 0xA5: "∞", 0xB0: "°", 0xD6: "√", 0xAE: "→", 0xAC: "←", 0xDE: "⇒", 0xDB: "⇔",
+    0xB7: "•", 0xB6: "∂", 0xD1: "∇", 0xE5: "∑", 0xF2: "∫", 0xB2: "″", 0xA2: "′", 0xCE: "∈", 0xC7: "∩", 0xC8: "∪", 0xCC: "⊂", 0xC6: "∅", 0xD0: "∠", 0xAD: "↑", 0xAF: "↓", 0xB5: "∝", 0xBA: "≡" };
+  const lo = "αβχδεφγηιϕκλμνοπθρστυϖωξψζ", up = "ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ";
+  for (let i = 0; i < 26; i++) { m[0x61 + i] = lo[i]; m[0x41 + i] = up[i]; }
+  return m;
+})();
+const fixSym = t => t.replace(/[\uF020-\uF0FF]/g, ch => { const c = ch.charCodeAt(0) - 0xF000; return SYM_FONT[c] || (c < 0x80 ? String.fromCharCode(c) : ch); });
+
+const reg = {}; // key -> { parents:[class,term], d, draw, topicDs }
+
+function subject(key, name, parents) {
+  const d = dropdown("subject", name), topicDs = [];
+  const plus = h("button", "plus", "+");
+  plus.type = "button"; plus.title = "Add topic and note"; plus.setAttribute("aria-label", "Add topic to " + name);
+  d.head.append(plus);
+
+  function draw(adding) {
+    d.body.textContent = ""; topicDs.length = 0;
+    if (adding) d.body.append(form());
+    const list = topics(key);
+    if (!list.length && !adding) d.body.append(h("p", "empty", "No topics yet. Tap + to add one."));
+    list.forEach(t => {
+      const tp = dropdown("topic", t.title);
+      const note = h("div", "note");
+      if (isHtml(t.note)) note.classList.add("rich");
+      tp.onToggle = o => { note.textContent = ""; if (!o) return; if (isHtml(t.note)) note.innerHTML = noteHTML(t.note); else note.textContent = t.note; };
+      note.title = "Tap to close"; tp.body.className = "";
+      tp.body.append(note);
+      note.onclick = () => setOpen(tp, false);
+      const ed = h("button", "del ed", "Edit"), del = h("button", "del", "Delete");
+      ed.type = del.type = "button";
+      ed.onclick = () => tp.item.replaceWith(form(t));
+      del.onclick = () => {
+        if (!confirm('Delete "' + t.title + '"? This cannot be undone.')) return;
+        removeTopic(t); save(); draw(false);
+      };
+      tp.head.append(ed, del);
+      topicDs.push(tp);
+      d.body.append(tp.item);
+    });
+  }
+  function removeTopic(t) {
+    local.add[key] = (local.add[key] || []).filter(x => x.title !== t.title);
+    if ((base[key] || []).some(x => x.title === t.title) && !local.hide.includes(sig(key, t))) local.hide.push(sig(key, t));
+  }
+  function form(old) {
+    const f = h("form"), title = h("input"), row = h("div", "row"), tb = h("div", "toolbar"), ed = h("div", "editor");
+    title.placeholder = "Topic title"; title.required = true;
+    const imgIn = h("input"); imgIn.type = "file"; imgIn.accept = "image/*"; imgIn.hidden = true;
+    let saved = null;
+    function putImage(file) { // shrink the picture so notes stay small, then insert it
+      const rd = new FileReader();
+      rd.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const sc = Math.min(1, 900 / im.width), cv = document.createElement("canvas");
+          cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+          const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+          cx.drawImage(im, 0, 0, cv.width, cv.height);
+          ed.focus();
+          const sel = getSelection(); sel.removeAllRanges();
+          if (saved) sel.addRange(saved); else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.addRange(r); }
+          document.execCommand("insertImage", false, cv.toDataURL("image/jpeg", 0.72));
+        };
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    }
+    imgIn.onchange = () => { if (imgIn.files[0]) putImage(imgIn.files[0]); imgIn.value = ""; };
+    ed.contentEditable = "true"; ed.dataset.ph = "Type or paste the note here. Bold, underline and lists are kept.";
+    [["B", "bold", "Bold"], ["I", "italic", "Italic"], ["U", "underline", "Underline"], ["\u2022 List", "insertUnorderedList", "Bullet list"],
+     ["1. List", "insertOrderedList", "Numbered list"], ["x\u00B2", "superscript", "Superscript (power)"], ["x\u2082", "subscript", "Subscript"], ["Heading", "heading", "Heading"], ["Symbols", "symbols", "Maths symbols"], ["a/b", "fraction", "Insert a fraction"], ["Sub", "base", "Subscript: number base, a\u2099, log\u2082 ..."], ["Power", "power", "Superscript: x\u207F\u207A\u00B9 ..."], ["Table", "table", "Insert a table"], ["H\u2082O", "chem", "Chemical formula: H2SO4 becomes H\u2082SO\u2084"], ["Image", "image", "Add a picture"], ["Clear", "removeFormat", "Clear formatting"]].forEach(([label, cmd, tip]) => {
+      const b = h("button", "tb", label); b.type = "button"; b.title = tip;
+      if (label === "B") b.style.fontWeight = "700";
+      if (label === "I") b.style.fontStyle = "italic";
+      if (label === "U") b.style.textDecoration = "underline";
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = () => {
+        if (cmd === "symbols") { sym.classList.toggle("on"); return; }
+        if (cmd === "base" || cmd === "power") {
+          const sub = cmd === "base";
+          const v = prompt(sub ? "Subscript text (for example 2 for base 2, or n+1)" : "Power text (for example 2, n or n+1)", sub ? "2" : "2");
+          if (!v) return;
+          placeCaret();
+          const el = document.createElement(sub ? "sub" : "sup"); el.textContent = v.trim();
+          const sel = getSelection(), r = sel.getRangeAt(0);
+          const gap = document.createTextNode("\u00A0");
+          r.deleteContents(); r.insertNode(gap); r.insertNode(el); r.setStart(gap, 1); r.collapse(true);
+          sel.removeAllRanges(); sel.addRange(r);
+          return;
+        }
+        if (cmd === "chem") {
+          const v = prompt("Type the formula. Examples: H2SO4   Ca(OH)2   SO4^2-   2H2 + O2 -> 2H2O", "H2O"); if (!v) return;
+          const html = v.split(/(\^\d*[+\-\u2212]?)/).map(p => p[0] === "^"
+            ? "<sup>" + esc(p.slice(1).replace(/-/g, "\u2212")) + "</sup>"
+            : esc(p.replace(/<->|<=>/g, "\u21CC").replace(/->/g, "\u2192")).replace(/([A-Za-z)\]])(\d+)/g, "$1<sub>$2</sub>")).join("");
+          placeCaret(); document.execCommand("insertHTML", false, html + (/<\/su[bp]>$/.test(html) ? "&nbsp;" : "")); return;
+        }
+        if (cmd === "fraction") {
+          const n = prompt("Top number (numerator)?"); if (n === null) return;
+          const d = prompt("Bottom number (denominator)?"); if (d === null) return;
+          placeCaret(); document.execCommand("insertHTML", false, "<sup>" + esc(n) + "</sup>\u2044<sub>" + esc(d) + "</sub>&nbsp;"); return;
+        }
+        if (cmd === "table") {
+          const m = (prompt("Rows x columns (for example 3x4)", "3x3") || "").match(/(\d+)\D+(\d+)/); if (!m) return;
+          const r = Math.min(+m[1], 30), c = Math.min(+m[2], 12); if (!r || !c) return;
+          let t = "<table>"; for (let i = 0; i < r; i++) { t += "<tr>"; for (let j = 0; j < c; j++) t += (i ? "<td>" : "<th>") + "&nbsp;" + (i ? "</td>" : "</th>"); t += "</tr>"; }
+          placeCaret(); document.execCommand("insertHTML", false, t + "</table><p><br></p>"); return;
+        }
+        if (cmd === "image") {
+          const sel = getSelection();
+          saved = sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+          imgIn.click(); return;
+        }
+        ed.focus();
+        if (cmd === "heading") document.execCommand("formatBlock", false, document.queryCommandValue("formatBlock").toLowerCase() === "h3" ? "div" : "h3");
+        else document.execCommand(cmd, false, null);
+      };
+      tb.append(b);
+    });
+    const esc = x => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    function placeCaret() {
+      ed.focus(); const sel = getSelection();
+      if (!sel.rangeCount || !ed.contains(sel.anchorNode)) { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
+    }
+    const sym = h("div", "symbols");
+    SYMS.forEach(([name, chars]) => {
+      sym.append(h("small", "", name));
+      const row = h("div", "symrow");
+      chars.split(" ").forEach(ch => {
+        const b = h("button", "sy", ch); b.type = "button"; b.title = ch;
+        b.onmousedown = e => e.preventDefault();
+        b.onclick = () => { placeCaret(); document.execCommand("insertText", false, ch); };
+        row.append(b);
+      });
+      sym.append(row);
+    });
+    const bar = h("div", "imgbar"); let cur = null;
+    bar.append(h("span", "", "Picture size:"));
+    [["Small", "25"], ["Medium", "50"], ["Large", "75"], ["Full", "100"]].forEach(([l, v]) => {
+      const b = h("button", "tb", l); b.type = "button";
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = () => { if (cur) cur.dataset.size = v; };
+      bar.append(b);
+    });
+    const rm = h("button", "tb", "Remove picture"); rm.type = "button";
+    rm.onclick = () => { if (cur) { cur.remove(); cur = null; bar.classList.remove("on"); } };
+    bar.append(rm);
+    ed.addEventListener("click", e => {
+      ed.querySelectorAll("img.sel").forEach(i => i.classList.remove("sel"));
+      if (e.target.tagName === "IMG") { cur = e.target; cur.classList.add("sel"); bar.classList.add("on"); }
+      else { cur = null; bar.classList.remove("on"); }
+    });
+    ed.addEventListener("paste", e => {
+      e.preventDefault();
+      const cd = e.clipboardData, html = cd.getData("text/html");
+      const pic = [...(cd.files || [])].find(f => f.type.startsWith("image/"));
+      if (pic) { saved = null; const sel = getSelection(); if (sel.rangeCount) saved = sel.getRangeAt(0).cloneRange(); putImage(pic); return; }
+      if (html) {
+        const box = h("div");
+        box.append(cleanNodes(new DOMParser().parseFromString(html, "text/html").body));
+        document.execCommand("insertHTML", false, box.innerHTML);
+      } else document.execCommand("insertText", false, fixSym(cd.getData("text/plain")));
+    });
+    const s = h("button", "save", "Save topic"), c = h("button", "cancel", "Cancel");
+    s.type = "submit"; c.type = "button";
+    if (old) { title.value = old.title; ed.innerHTML = noteHTML(old.note); s.textContent = "Save changes"; }
+    row.append(s, c); f.append(title, tb, sym, bar, ed, imgIn, row);
+    f.onsubmit = e => {
+      e.preventDefault();
+      if (!ed.innerText.trim()) { ed.focus(); return; }
+      const box = h("div"); box.append(cleanNodes(ed));
+      const t = { title: title.value.trim(), note: box.innerHTML };
+      if (old) removeTopic(old);
+      (local.add[key] = local.add[key] || []).push(t);
+      save(); draw(false);
+    };
+    c.onclick = () => draw(false);
+    setTimeout(() => title.focus(), 0);
+    return f;
+  }
+  plus.onclick = () => { setOpen(d, true); draw(true); };
+  reg[key] = { parents, d, draw, topicDs };
+  draw(false);
+  return d.item;
+}
+
+const app = document.getElementById("app");
+const ALL = []; // [{key, cls, term, sub}]
+LEVELS.forEach(lv => {
+  const sec = h("section", "level"); sec.id = lv.id;
+  sec.append(h("h2", "", lv.name));
+  lv.classes.forEach(cls => {
+    const c = dropdown("class", cls);
+    TERMS.forEach(term => {
+      const t = dropdown("term", term);
+      lv.subjects.forEach(sub => {
+        const key = [cls, term, sub].join("|");
+        ALL.push({ key, cls, term, sub });
+        t.body.append(subject(key, sub, [c, t]));
+      });
+      c.body.append(t.item);
+    });
+    sec.append(c.item);
+  });
+  app.append(sec);
+});
+
+// Timetable (edit in the browser, then download notes.json to share)
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const SLOTS = ["4:00pm – 5:30pm", "5:30pm – 6:30pm"];
+const ttGet = id => id in local.tt ? local.tt[id] : ((base._timetable || {})[id] || "");
+const ttBox = document.getElementById("ttTable"), ttBtn = document.getElementById("ttEdit"), ttSec = document.getElementById("timetable");
+let ttEditing = false;
+function drawTT() {
+  ttBox.textContent = "";
+  const hr = h("tr"); hr.append(h("th", "", "Time"));
+  DAYS.forEach(d => hr.append(h("th", "", d)));
+  const th = h("thead"); th.append(hr); ttBox.append(th);
+  const tb = h("tbody");
+  SLOTS.forEach((slot, r) => {
+    const tr = h("tr"); tr.append(h("td", "time", slot));
+    DAYS.forEach((d, c) => {
+      const td = h("td", "", ttGet(r + "-" + c));
+      td.dataset.id = r + "-" + c;
+      if (ttEditing) td.contentEditable = "true";
+      tr.append(td);
+    });
+    tb.append(tr);
+  });
+  ttBox.append(tb);
+}
+ttBtn.onclick = () => {
+  if (ttEditing) {
+    ttBox.querySelectorAll("td[data-id]").forEach(td => { local.tt[td.dataset.id] = td.innerText.trim(); });
+    save();
+  }
+  ttEditing = !ttEditing;
+  ttSec.classList.toggle("editing", ttEditing);
+  ttBtn.classList.toggle("on", ttEditing);
+  ttBtn.textContent = ttEditing ? "Save timetable" : "Edit timetable";
+  document.getElementById("ttHint").textContent = ttEditing
+    ? "Tap any cell to type a teacher and class, then press Save timetable."
+    : "Evening lessons, Monday to Friday.";
+  drawTT();
+};
+drawTT();
+
+// Load shared notes from the repo
+fetch("notes.json", { cache: "no-store" }).then(r => r.ok ? r.json() : {})
+  .then(j => { base = j || {};
+    let changed = false;
+    Object.keys(local.add).forEach(key => {
+      local.add[key] = local.add[key].filter(t => {
+        const b = (base[key] || []).find(x => x.title === t.title);
+        if (b && b.note === externalize(t.note)) { local.hide = local.hide.filter(x => x !== sig(key, t)); changed = true; return false; }
+        return true;
+      });
+      if (!local.add[key].length) delete local.add[key];
+    });
+    if (changed) save();
+    Object.values(reg).forEach(r => r.draw(false)); if (!ttEditing) drawTT(); })
+  .catch(() => {});
+
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
+  const sec = document.getElementById(b.dataset.go);
+  sec.scrollIntoView({ behavior: "smooth" });
+});
+
+// Search
+const q = document.getElementById("q"), results = document.getElementById("results");
+function openAt(key, idx) {
+  const r = reg[key];
+  r.parents.forEach(p => setOpen(p, true));
+  setOpen(r.d, true);
+  if (idx !== null) { setOpen(r.topicDs[idx], true); }
+  (idx !== null ? r.topicDs[idx].item : r.d.item).scrollIntoView({ behavior: "smooth", block: "center" });
+  results.hidden = true;
+}
+// Search matches the START of words (typing "ma" finds Mathematics, not "formal")
+const wordsOf = str => str.toLowerCase().split(/[^a-z0-9\u00C0-\uFFFF]+/).filter(Boolean);
+const startsMatch = (qs, ws) => qs.every(w => ws.some(x => x.startsWith(w)));
+const bodyWords = new WeakMap();
+function wordsT(t) { let w = bodyWords.get(t); if (!w) { w = wordsOf(plainT(t)); bodyWords.set(t, w); } return w; }
+q.addEventListener("input", () => {
+  const qs = wordsOf(q.value);
+  results.textContent = "";
+  if (!qs.length) { results.hidden = true; return; }
+  const heads = [], subs = [], bodies = [];
+  ALL.forEach(a => {
+    const pw = wordsOf(a.cls + " " + a.term + " " + a.sub);
+    topics(a.key).forEach((t, i) => {
+      const hw = pw.concat(wordsOf(t.title));
+      if (startsMatch(qs, hw)) heads.push({ a, i, t });
+      else if (startsMatch(qs, hw.concat(wordsT(t)))) bodies.push({ a, i, t });
+    });
+    if (startsMatch(qs, pw)) subs.push(a);
+  });
+  const tRow = x => ({ title: x.t.title, path: [x.a.cls, x.a.term, x.a.sub].join(" › "), key: x.a.key, i: x.i });
+  const rows = heads.slice(0, 12).map(tRow)
+    .concat(subs.slice(0, 12).map(a => ({ title: a.sub, path: [a.cls, a.term].join(" › "), key: a.key, i: null })))
+    .concat(bodies.slice(0, 12).map(tRow));
+  if (!rows.length) results.append(h("p", "empty", "  No matches. Type the first letters of a subject, topic or word."));
+  rows.forEach(r => {
+    const b = h("button"); b.type = "button";
+    b.append(h("b", "", r.title), h("small", "", r.path));
+    b.onclick = () => openAt(r.key, r.i);
+    results.append(b);
+  });
+  results.hidden = false;
+});
+
+// Export merged notes as notes.json
+document.getElementById("export").onclick = () => {
+  const out = {}, files = {};
+  ALL.forEach(a => { const l = topics(a.key); if (l.length) out[a.key] = l.map(t => ({ title: t.title, note: externalize(t.note, files) })); });
+  const tt = {};
+  SLOTS.forEach((s, r) => DAYS.forEach((d, c) => { const v = ttGet(r + "-" + c); if (v) tt[r + "-" + c] = v; }));
+  if (Object.keys(tt).length) out._timetable = tt;
+  const json = JSON.stringify(out, null, 2), names = Object.keys(files);
+  if (!names.length) { download("notes.json", new Blob([json], { type: "application/json" })); return; }
+  const enc = new TextEncoder();
+  const entries = [{ name: "notes.json", data: enc.encode(json) }].concat(names.map(n => ({ name: n, data: Uint8Array.from(atob(files[n]), ch => ch.charCodeAt(0)) })));
+  download("bright-path-update.zip", makeZip(entries));
+};
+
+// Install as an app
+let installEvt = null;
+const installBtn = document.getElementById("install");
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; installBtn.hidden = false; });
+installBtn.onclick = () => { if (installEvt) { installEvt.prompt(); installEvt = null; installBtn.hidden = true; } };
+window.addEventListener("appinstalled", () => { installBtn.hidden = true; });
+if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone) document.getElementById("iosHint").hidden = false;
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
