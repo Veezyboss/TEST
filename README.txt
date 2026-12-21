@@ -1,8 +1,7 @@
-BRIGHT PATH ACADEMY - upload everything in this folder to the TOP of your GitHub repository.
+BRIGHT PATH ACADEMY - unzip this, then upload everything inside to the TOP of your GitHub repository.
 
 1. Open your repository on github.com > Add file > Upload files.
-2. Select ALL the files and folders inside this folder (not the folder itself) and drag them in.
-   You should see: .github, images, index.html, admin.html, app.js, style.css, notes.json, splash.mp4 and the rest.
+2. Select ALL the files and folders inside the unzipped folder and drag them in. Accept replacements.
+   If you have saved newer notes on GitHub, take notes.json out of the selection first so it is not replaced.
 3. Commit changes to the main branch.
-4. Settings > Pages > Source: Deploy from a branch > main > / (root) > Save. (The app opens this website.)
-5. Actions tab > "Build Android APK". When it finishes (5 to 10 minutes) download the APK under Artifacts.
+4. Wait 2 minutes, then open admin.html (press Ctrl+F5). The page should say "Version 26" at the bottom.

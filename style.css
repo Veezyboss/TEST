@@ -116,19 +116,30 @@ footer p{max-width:560px;margin:8px auto 14px;opacity:.85}
 .adminlink{margin-left:auto;border:2px solid var(--gold);color:var(--navy);text-decoration:none;font-weight:700;font-size:.9rem;padding:7px 14px;border-radius:20px;white-space:nowrap}
 .adminlink:hover{background:var(--gold)}
 .adm{max-width:860px;margin:0 auto;padding:20px 16px 0}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 16px;box-shadow:0 2px 8px rgba(10,42,102,.06)}
-.card h2{margin:0 0 10px;color:var(--navy);font-size:1.3rem;padding-left:10px;border-left:6px solid var(--gold)}
-.card ol{padding-left:20px;margin:8px 0}
-.card .err{color:#a33;margin:6px 0 0}
+.acard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 16px;box-shadow:0 2px 8px rgba(10,42,102,.06)}
+.acard h2{margin:0 0 10px;color:var(--navy);font-size:1.3rem;padding-left:10px;border-left:6px solid var(--gold)}
+.acard ol{padding-left:20px;margin:8px 0}
+.acard .err{color:#a33;margin:6px 0 0}
 .muted{color:#6a768d;font-size:.9rem}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:6px 0 12px}
 .stat{background:var(--soft);border-radius:12px;padding:12px;text-align:center}
 .stat b{display:block;font-size:1.6rem;color:var(--navy)}
 .stat span{font-size:.85rem;color:#44506a}
-.card a{color:var(--navy2);font-weight:600}
+.acard a{color:var(--navy2);font-weight:600}
 
 #splash{position:fixed;inset:0;z-index:9999;background:#fbfbfb;display:flex;align-items:center;justify-content:center;transition:opacity .45s}
 #splash[hidden]{display:none}
 #splash.out{opacity:0;pointer-events:none}
 #splash video{width:100%;height:100%;object-fit:contain;background:#fbfbfb}
 #splash button{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:none;border:0;color:#6a768d;font:inherit;font-size:.9rem;padding:8px 12px;cursor:pointer}
+.teamrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+[hidden]{display:none!important}
+button.adminlink{background:none;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+.signedout .plus,.signedout .del,.signedout #ttEdit{display:none}
+.adminstrip{background:var(--gold);color:var(--navy);padding:8px 16px;font-size:.9rem;text-align:center}
+.adminstrip a{color:var(--navy);font-weight:700}
+#adminMenu{width:min(94vw,560px);max-height:88vh;overflow:auto}
+.menuhead{display:flex;justify-content:space-between;align-items:center}
+.menubtns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.menubtns .save{padding:9px 18px;border-radius:8px;border:0;font:inherit;font-weight:600;cursor:pointer}
+#menuMsg.err{color:#a33}

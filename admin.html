@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin Panel | Bright Path Academy</title>
+<title>Admin | Bright Path Academy</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a2a66">
 <link rel="icon" href="icon-192.png">
@@ -14,42 +14,26 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="signedout">
 <header>
   <img src="icon.png" alt="Bright Path Academy logo">
-  <div><h1>Admin Panel</h1><small>Bright Path Academy</small></div>
-  <a class="adminlink" href="./">&larr; Library</a>
+  <div><h1>Bright Path Academy</h1><small>Digital Library</small></div>
+  <button class="adminlink" id="adminBtn" type="button">Sign in</button>
 </header>
+<div class="adminstrip" id="strip" hidden>Admin mode &middot; signed in as <b id="stripUser"></b>. Use <b>+</b> to add a topic and <b>Edit</b> or <b>Delete</b> beside a topic. Changes go live when you tap <b>Save to GitHub</b>. <a href="./">View the public site</a></div>
 
-<div class="adm">
-  <section class="card" id="gate">
-    <h2>Admin sign in</h2>
-    <p>Only the admin can add, edit or delete notes or see traffic. Sign in with your GitHub access token.</p>
-    <button class="save" id="gateBtn" type="button">Sign in</button>
-    <details style="margin-top:12px"><summary>How to get the token (once)</summary>
-      <ol>
-        <li>On github.com open your profile picture &rarr; Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; Fine-grained tokens &rarr; Generate new token.</li>
-        <li>Name it "Bright Path admin" and pick an expiry date.</li>
-        <li>Under Repository access choose "Only select repositories" and pick the repository this site lives in.</li>
-        <li>Under Permissions &rarr; Repository permissions set <b>Contents</b> to "Read and write".</li>
-        <li>Tap Generate token and copy it. Paste it here. It is stored only on this device.</li>
-      </ol>
-    </details>
-  </section>
-
-  <div id="panel" hidden>
-    <section class="card" id="traffic">
-      <h2>Traffic</h2>
-      <div id="trafficBody"></div>
-    </section>
-    <section class="card">
-      <h2>Notes and timetable</h2>
-      <p style="margin:0">Open a class, term and subject below. Use <b>+</b> to add a topic, and <b>Edit</b> or <b>Delete</b> beside a topic. Nothing goes live until you tap <b>Save to GitHub</b>.</p>
-    </section>
+<section class="hero"><div class="hero-in">
+  <div>
+    <h2>Lesson notes, all in one place</h2>
+    <p>Pick a class, term and subject to open the notes for today's lesson.</p>
+    <div class="cards">
+      <button class="card jss" data-go="junior"><div><b>Junior Secondary</b><span>JSS 1 – JSS 3</span></div><i>&rarr;</i></button>
+      <button class="card sss" data-go="senior"><div><b>Senior Secondary</b><span>SS 1 – SS 3</span></div><i>&rarr;</i></button>
+    </div>
+    <div class="search"><input id="q" type="search" placeholder="Search for a subject, term, or topic..." aria-label="Search notes" autocomplete="off"><div id="results" hidden></div></div>
   </div>
-</div>
-
-<div id="panel2" hidden></div>
+  <img class="hero-img" src="hero.jpg" alt="Student smiling while writing notes in the library">
+</div></section>
 
 <section class="tt" id="timetable">
   <div class="tt-top"><h2>Weekly timetable</h2><button class="tt-btn" id="ttEdit" type="button">Edit timetable</button></div>
@@ -59,25 +43,56 @@
 
 <main id="app"></main>
 <footer>
-  <div>&copy; Bright Path Academy Digital Library &middot; <span style="opacity:.7">Admin &middot; Version 22</span></div>
+  <div>&copy; Bright Path Academy Digital Library &middot; <span style="opacity:.7">Admin &middot; Version 26</span></div>
   <p id="ghStatus" style="margin:8px 0;font-size:.9rem"></p>
-  <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
-    <button class="export" id="ghSave" type="button">Save to GitHub</button>
-    <button class="export" id="backupBtn" type="button">Download backup</button>
-    <button class="export" id="signOutBtn" type="button">Sign out</button>
-  </div>
 </footer>
 
 <div id="saveBar" hidden><span>You have changes that are not on GitHub yet.</span><button id="saveBarBtn" type="button">Save to GitHub</button></div>
 
+<dialog id="adminMenu">
+  <div class="menuhead"><h3>Admin</h3><button class="cancel" id="menuClose" type="button">Close</button></div>
+  <p id="menuUser" class="muted" style="margin-top:0"></p>
+  <div class="menubtns">
+    <button class="save" id="ghSave" type="button">Save to GitHub</button>
+    <button class="tb" id="testBtn" type="button">Test saving</button>
+    <button class="tb" id="backupBtn" type="button">Download backup</button>
+    <button class="tb" id="signOutBtn" type="button">Sign out</button>
+  </div>
+  <p id="menuMsg" class="muted"></p>
+  <section class="acard" id="teamCard" hidden>
+      <h2>Team access</h2>
+      <p style="margin-top:0">People sign in with a name and password. Each one can add, edit and delete notes. Only owners see this card and the traffic.</p>
+      <div id="teamList"></div>
+      <p class="muted" style="margin-bottom:4px">Add a person</p>
+      <input id="tName" placeholder="Name, e.g. mrs okafor" autocomplete="off">
+      <input id="tPass" type="text" placeholder="Password (at least 8 characters)" autocomplete="off" style="margin-top:6px">
+      <select id="tRole" style="margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;width:100%"><option value="teacher">Teacher (notes only)</option><option value="owner">Owner (notes, team and traffic)</option></select>
+      <button class="save" id="teamAdd" type="button" style="margin-top:8px;padding:9px 18px;border-radius:8px;border:0;font:inherit;font-weight:600;cursor:pointer">Add</button>
+      <p id="teamMsg" class="muted"></p>
+    </section>
+  <section class="acard" id="traffic" hidden>
+      <h2>Traffic</h2>
+      <div id="trafficBody"></div>
+    </section>
+</dialog>
+
 <dialog id="adminDlg">
-  <form id="adminForm">
+  <form id="loginForm">
     <h3>Admin sign in</h3>
+    <p>Name</p><input id="lName" required autocomplete="username">
+    <p>Password</p><input id="lPass" type="password" required autocomplete="current-password">
+    <p id="lErr"></p>
+    <div class="row"><button class="save" type="submit">Sign in</button><button class="cancel" type="button" id="aCancel">Cancel</button></div>
+    <button class="cancel" type="button" id="setupToggle" style="margin-top:6px;border:0;background:none;color:#44506a;text-decoration:underline;cursor:pointer;font:inherit;font-size:.85rem">First-time setup (owner only)</button>
+  </form>
+  <form id="adminForm" hidden>
+    <h3>Owner setup</h3>
+    <p>Use the GitHub token once to start. After that, create a name and password for yourself under Team access and you will not need the token again.</p>
     <p>Repository owner</p><input id="aOwner" required autocomplete="off">
     <p>Repository name</p><input id="aRepo" required autocomplete="off">
-    <p>Access token (stays on this device only)</p><input id="aToken" type="password" autocomplete="off" placeholder="github_pat_...">
+    <p>Access token (stays on this device only)</p><input id="aToken" type="password" autocomplete="off" placeholder="github_pat_..." required>
     <p id="aErr"></p>
-    <div class="row"><button class="save" type="submit">Sign in</button><button class="cancel" type="button" id="aCancel">Cancel</button></div>
+    <div class="row"><button class="save" type="submit">Continue</button><button class="cancel" type="button" id="aBack">Back</button></div>
   </form>
 </dialog>
 
