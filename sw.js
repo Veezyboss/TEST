@@ -1,7 +1,7 @@
 // Bright Path Academy: works offline once opened. Fresh files are used whenever there is internet.
 const PREFIX = "bright-path-library-";
-const CACHE = PREFIX + "v26";
-const CORE = ["./", "index.html", "admin.html", "app.js", "style.css", "hero.jpg", "icon.png", "logo.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "manifest.webmanifest", "splash.mp4", "splash-poster.jpg"];
+const CACHE = PREFIX + "v27";
+const CORE = ["./", "index.html", "admin.html", "app.js", "style.css", "hero.jpg", "icon.png", "logo.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "manifest.webmanifest", "splash.jpg"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });

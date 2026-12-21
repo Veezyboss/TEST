@@ -15,27 +15,26 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="splash" hidden aria-hidden="true"><video id="splashVid" muted playsinline preload="none" poster="splash-poster.jpg"></video><button id="splashSkip" type="button">Skip</button></div>
+<div id="splash" hidden aria-hidden="true"><img id="splashImg" alt=""></div>
 <script>
-// Opening animation: plays once each time the installed app is opened. In a normal browser tab add ?splash to the address to preview it.
+// Opening screen: shown for about two seconds each time the installed app is opened. In a normal browser tab add ?splash to the address to preview it.
 (function () {
   var inApp = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
     (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches)) || navigator.standalone === true;
   var force = /[?&]splash\b/.test(location.search), seen = false;
   try { seen = sessionStorage.getItem("bpa-splash") === "1"; } catch (e) {}
   if (!(inApp || force) || (seen && !force)) return;
-  var box = document.getElementById("splash"), v = document.getElementById("splashVid"), done = false;
+  var box = document.getElementById("splash"), img = document.getElementById("splashImg"), done = false;
   function end() {
     if (done) return; done = true;
     try { sessionStorage.setItem("bpa-splash", "1"); } catch (e) {}
-    box.classList.add("out"); setTimeout(function () { box.remove(); }, 450);
+    box.classList.add("out"); setTimeout(function () { box.remove(); }, 550);
   }
-  box.hidden = false;
-  document.getElementById("splashSkip").onclick = end;
-  v.onended = end; v.onerror = end;
-  v.src = "splash.mp4";
-  var p = v.play(); if (p && p.catch) p.catch(end);
-  setTimeout(end, 6000);   // never get stuck on the opening screen
+  box.hidden = false; box.onclick = end;
+  img.onload = function () { setTimeout(end, 1900); };
+  img.onerror = end;
+  img.src = "splash.jpg";
+  setTimeout(end, 5000);   // never get stuck on the opening screen
 })();
 </script>
 <header>
@@ -65,7 +64,7 @@
 
 <main id="app"></main>
 <footer>
-  <div>&copy; Bright Path Academy Digital Library &middot; <span style="opacity:.7">Version 26 (Save fix)</span></div>
+  <div>&copy; Bright Path Academy Digital Library &middot; <span style="opacity:.7">Version 27 (Opening screen)</span></div>
   <p style="margin-top:12px"><button class="export" id="install" type="button" hidden>Install app</button></p>
   <p id="iosHint" hidden>To install on iPhone or iPad: tap Share, then Add to Home Screen.</p>
 </footer>

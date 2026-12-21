@@ -127,11 +127,11 @@ footer p{max-width:560px;margin:8px auto 14px;opacity:.85}
 .stat span{font-size:.85rem;color:#44506a}
 .acard a{color:var(--navy2);font-weight:600}
 
-#splash{position:fixed;inset:0;z-index:9999;background:#fbfbfb;display:flex;align-items:center;justify-content:center;transition:opacity .45s}
+#splash{position:fixed;inset:0;z-index:9999;background:#FAF9F8;display:flex;align-items:center;justify-content:center;transition:opacity .5s;cursor:pointer}
 #splash[hidden]{display:none}
 #splash.out{opacity:0;pointer-events:none}
-#splash video{width:100%;height:100%;object-fit:contain;background:#fbfbfb}
-#splash button{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:none;border:0;color:#6a768d;font:inherit;font-size:.9rem;padding:8px 12px;cursor:pointer}
+#splash img{max-width:80vw;max-height:72vh;object-fit:contain;animation:splashIn .7s ease-out both}
+@keyframes splashIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 .teamrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 [hidden]{display:none!important}
 button.adminlink{background:none;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
