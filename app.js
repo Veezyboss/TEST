@@ -9,7 +9,7 @@ const LEVELS = [
 
 // The library lives in notes.json (in the GitHub repo). The admin page edits this copy in place and saves it back to GitHub.
 let base = {};
-const persist = () => { try { localStorage.setItem("bpa-admin-draft", JSON.stringify(base)); } catch (e) { alert("Could not keep a draft on this device: its storage is full. Save to GitHub now, then remove some pictures."); } };
+const persist = () => { try { localStorage.setItem("bpa-admin-draft", JSON.stringify(base)); } catch (e) { alert("Could not keep a draft on this device: its storage is full. Save now, then remove some pictures."); } };
 const save = () => { if (!ADMIN) return; persist(); try { localStorage.setItem("bpa-unsaved", "1"); } catch (e) {} if (typeof refreshAdmin === "function") refreshAdmin(); };
 const topics = key => base[key] || [];
 
@@ -170,7 +170,7 @@ function subject(key, name, parents) {
       const tp = dropdown("topic", t.title);
       const note = h("div", "note");
       if (isHtml(t.note)) note.classList.add("rich");
-      tp.onToggle = o => { note.textContent = ""; if (!o) return; if (!ADMIN) trackOpen(key, t.title); if (isHtml(t.note)) note.innerHTML = noteHTML(t.note); else note.textContent = t.note; };
+      tp.onToggle = o => { note.textContent = ""; if (!o) return; if (isHtml(t.note)) note.innerHTML = noteHTML(t.note); else note.textContent = t.note; };
       note.title = "Tap to close"; tp.body.className = "";
       tp.body.append(note);
       note.onclick = () => setOpen(tp, false);
@@ -408,17 +408,6 @@ async function loadBase() {
   base = j || {};
   redrawAll();
 }
-// Visitor counting (GoatCounter) is switched on from the admin panel; it only runs on the public homepage
-if (!ADMIN) fetch("config.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(c => {
-  if (c && /^[a-z0-9-]+$/i.test(c.goatcounter || "")) {
-    const s = document.createElement("script"); s.async = true;
-    s.dataset.goatcounter = "https://" + c.goatcounter + ".goatcounter.com/count"; s.src = "https://gc.zgo.at/count.js"; document.head.append(s);
-  }
-}).catch(() => {});
-function trackOpen(key, title) { // which notes get opened
-  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: "note/" + key.split("|").join("/") + "/" + title, title, event: true }); } catch (e) {}
-}
-
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
   const sec = document.getElementById(b.dataset.go);
   sec.scrollIntoView({ behavior: "smooth" });
@@ -486,10 +475,10 @@ const gh = async (cfg, method, path, body, raw) => {
   if (!r.ok) { try { r.msg = (await r.clone().json()).message || ""; } catch (e) { r.msg = ""; } } // keep what GitHub says, so errors are never a mystery
   return r;
 };
-const ghError = r => (r.status === 401 ? "GitHub rejected the saved access (it may have expired). Sign out and sign in again, or ask the owner to renew it."
-  : r.status === 403 ? "GitHub refused the change. The token may be read-only (it needs Contents: Read and write on this repository), or the branch is protected."
-  : r.status === 404 ? "GitHub could not find that repository or file, or the token cannot see it. Check the owner and repository name and the token's repository access."
-  : "GitHub error " + r.status + ".") + (r.msg ? ' GitHub says: "' + r.msg + '".' : "");
+const ghError = (r, details) => (r.status === 401 ? "The saved access was rejected (it may have expired). Sign out and sign in again, or ask the owner to renew it."
+  : r.status === 403 ? "The change was refused. The access key may be read-only (it needs permission to change files), or this location is protected."
+  : r.status === 404 ? "The project or file could not be found, or the access key cannot see it. Check the account and project names and the key's access."
+  : "Server error " + r.status + ".") + (r.msg && (details || isOwner()) ? ' Details: "' + r.msg + '".' : "");
 let lastErr = "";
 const isOwner = () => { const c = ghCfg(); return !!c && c.role !== "teacher"; };
 function refreshAdmin() {
@@ -498,10 +487,10 @@ function refreshAdmin() {
   document.body.classList.toggle("signedout", !cfg);
   $("adminBtn").textContent = cfg ? "Admin" : "Sign in";
   $("strip").hidden = !cfg; $("stripUser").textContent = cfg && cfg.user ? cfg.user : "";
-  $("traffic").hidden = !(cfg && isOwner()); $("teamCard").hidden = !(cfg && isOwner());
+  $("teamCard").hidden = !(cfg && isOwner());
   $("saveBar").hidden = !(cfg && unsaved);
   $("menuUser").textContent = cfg ? "Signed in as " + (cfg.user || "owner") + " (" + (isOwner() ? "owner" : "teacher") + ")" : "";
-  $("ghStatus").textContent = !cfg ? "" : lastErr ? "Last save failed: " + lastErr : unsaved ? "You have changes that are not saved to GitHub yet." : when ? "Last saved to GitHub: " + when + "." : "";
+  $("ghStatus").textContent = !cfg ? "" : lastErr ? "Last save failed: " + lastErr : unsaved ? "You have changes that are not saved yet." : when ? "Last saved: " + when + "." : "";
 }
 function buildLibrary(files) { // everything in the library, in the notes.json format
   const lib = {};
@@ -511,9 +500,9 @@ function buildLibrary(files) { // everything in the library, in the notes.json f
   return lib;
 }
 let saving = false;
-async function saveToGitHub() {
+async function saveNow() {
   const cfg = ghCfg(); if (!cfg) { openAdmin(); return; }
-  if (saving) return; saving = true; $("ghStatus").textContent = "Saving to GitHub...";
+  if (saving) return; saving = true; $("ghStatus").textContent = "Saving...";
   try {
     let confirmed = false;
     for (let attempt = 1; ; attempt++) { // if GitHub says the file moved on, read it again and retry (up to 3 times)
@@ -533,7 +522,7 @@ async function saveToGitHub() {
         if (net > 0) remote[k].filter(t => !cur.some(x => x.title === t.title)).slice(0, net).forEach(t => gone.push(k.split("|").join(" / ") + ": " + t.title));
       });
       if (gone.length && !confirmed) {
-        if (!confirm("This save will REMOVE " + gone.length + " topic(s) from GitHub:\n\n" + gone.slice(0, 6).join("\n") + (gone.length > 6 ? "\n...and " + (gone.length - 6) + " more" : "") + "\n\nOnly continue if you deleted them on purpose.")) { $("ghStatus").textContent = "Save cancelled. Nothing was changed on GitHub."; return; }
+        if (!confirm("This save will REMOVE " + gone.length + " topic(s) from the library:\n\n" + gone.slice(0, 6).join("\n") + (gone.length > 6 ? "\n...and " + (gone.length - 6) + " more" : "") + "\n\nOnly continue if you deleted them on purpose.")) { $("ghStatus").textContent = "Save cancelled. Nothing was changed on GitHub."; return; }
         confirmed = true;
       }
       for (const name of Object.keys(files)) { // pictures are saved as their own files so notes.json stays small
@@ -545,13 +534,13 @@ async function saveToGitHub() {
       if (put.ok) break;
       if ((put.status === 409 || put.status === 422) && attempt < 3) { await new Promise(res => setTimeout(res, 900 * attempt)); continue; }
       throw new Error(put.status === 409 || put.status === 422
-        ? "GitHub would not accept the new notes.json (the file kept changing, or the request was refused)." + (put.msg ? ' GitHub says: "' + put.msg + '".' : "") + " Wait a minute and tap Save again."
+        ? "The server would not accept the new notes (the file kept changing, or the request was refused)." + (put.msg && isOwner() ? ' Details: "' + put.msg + '".' : "") + " Wait a minute and tap Save again."
         : ghError(put));
     }
     base = buildLibrary(null); localStorage.removeItem("bpa-admin-draft"); // what is on screen is now what is on GitHub
     lastErr = ""; localStorage.removeItem("bpa-unsaved"); localStorage.setItem("bpa-lastsave", new Date().toLocaleString());
     redrawAll();
-  } catch (e) { lastErr = e instanceof TypeError ? "Could not reach GitHub (no internet, or the connection was blocked)." : (e.message || String(e)); alert("Could not save to GitHub.\n\n" + lastErr); }
+  } catch (e) { lastErr = e instanceof TypeError ? "Could not connect (no internet, or the connection was blocked)." : (e.message || String(e)); alert("Could not save.\n\n" + lastErr); }
   finally { saving = false; refreshAdmin(); }
 }
 function openAdmin() {
@@ -610,7 +599,7 @@ async function renderTeam() {
   box.textContent = "Loading...";
   try {
     const { file } = await readUsers(cfg); box.textContent = "";
-    if (!file.users.length) box.append(h("p", "muted", "No accounts yet. Add yourself first, as an Owner, so you do not need the token again."));
+    if (!file.users.length) box.append(h("p", "muted", "No accounts yet. Add yourself first, as an Owner, so you do not need the key again."));
     file.users.forEach(u => {
       const row = h("div", "teamrow"); row.append(h("span", "", u.name + "  \u00B7  " + (u.role === "owner" ? "owner" : "teacher")));
       const rm = h("button", "tb", "Remove"); rm.type = "button";
@@ -636,57 +625,15 @@ async function addTeamMember() {
     $("tName").value = ""; $("tPass").value = ""; msg.textContent = "Added. It can take up to 10 minutes before this account works on other phones."; renderTeam();
   } catch (e) { msg.textContent = e.message || "Could not save."; }
 }
-async function afterSignIn() { refreshAdmin(); await loadBase(); if (isOwner()) { loadTraffic(); renderTeam(); } }
+async function afterSignIn() { refreshAdmin(); await loadBase(); if (isOwner()) { renderTeam(); } }
 
-// ----- Traffic (GoatCounter, free and privacy-friendly) -----
 async function verifyWrite(cfg) {
   const g = await gh(cfg, "GET", "contents/admin-check.txt"); let sha;
-  if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw new Error(ghError(g));
+  if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw new Error(ghError(g, true));
   const put = await gh(cfg, "PUT", "contents/admin-check.txt", { message: "Check admin access", content: b64(te.encode("Admin access check " + new Date().toISOString() + "\n")), sha });
   if (!put.ok) throw new Error(put.status === 403 || put.status === 404
-    ? "This token can read the repository but cannot write to it. In GitHub open Settings, Developer settings, Fine-grained tokens, open the token and set Repository permissions, Contents, to Read and write. (GitHub says: " + (put.msg || put.status) + ")"
-    : ghError(put));
-}
-async function saveConfig(code) {
-  const cfg = ghCfg(); let sha;
-  const r = await gh(cfg, "GET", "contents/config.json");
-  if (r.ok) sha = (await r.json()).sha; else if (r.status !== 404) throw new Error(ghError(r));
-  const put = await gh(cfg, "PUT", "contents/config.json", { message: "Update site settings", content: b64(new TextEncoder().encode(JSON.stringify({ goatcounter: code }, null, 2))), sha });
-  if (!put.ok) throw new Error(ghError(put));
-}
-async function loadTraffic() {
-  const box = $("trafficBody"), cfg = ghCfg(); if (!box || !cfg) return;
-  box.textContent = "Loading...";
-  let code = "";
-  try { const r = await gh(cfg, "GET", "contents/config.json", null, true); if (r.ok) code = JSON.parse(await r.text()).goatcounter || ""; } catch (e) {}
-  box.textContent = "";
-  const setup = (msg) => {
-    const d = h("div"); d.append(h("p", "", msg || "Traffic counting is not switched on yet."));
-    const steps = h("ol"); [
-      "Go to goatcounter.com and create a free account. Choose a site code (for example brightpath).",
-      "In GoatCounter open Settings and turn on \"Allow adding visitor counts on your website\".",
-      "Type the site code below and tap Connect."].forEach(t => steps.append(h("li", "", t)));
-    const inp = h("input"); inp.placeholder = "Your GoatCounter code, e.g. brightpath"; const go = h("button", "save", "Connect"); go.type = "button";
-    const err = h("p", "err");
-    go.onclick = async () => {
-      const c = inp.value.trim().replace(/^https?:\/\//i, "").split(".")[0].toLowerCase();
-      if (!/^[a-z0-9-]{2,}$/.test(c)) { err.textContent = "Enter just the site code, such as brightpath."; return; }
-      err.textContent = "Saving..."; try { await saveConfig(c); loadTraffic(); } catch (e) { err.textContent = e.message || "Could not save."; }
-    };
-    d.append(steps, inp, go, err); box.append(d);
-  };
-  if (!code) { setup(); return; }
-  const base = "https://" + code + ".goatcounter.com/counter/TOTAL.json", today = new Date().toISOString().slice(0, 10);
-  const periods = [["Today", "?start=" + today], ["Last 7 days", "?start=week"], ["Last 30 days", "?start=month"], ["All time", ""]];
-  try {
-    const res = await Promise.all(periods.map(async ([, q]) => { const r = await fetch(base + q); if (r.status === 404) return { count: "0" }; if (!r.ok) throw new Error(String(r.status)); return r.json(); }));
-    const grid = h("div", "stats");
-    periods.forEach(([name], i) => { const c = h("div", "stat"); c.append(h("b", "", res[i].count || "0"), h("span", "", name)); grid.append(c); });
-    const link = h("a", "", "Open the full report (pages, notes opened, countries)"); link.href = "https://" + code + ".goatcounter.com"; link.target = "_blank"; link.rel = "noopener";
-    const note = h("p", "muted", "Page views counted by GoatCounter. Each time someone opens a note it is also recorded, so the full report shows the most-read notes.");
-    const chg = h("button", "tb", "Change code"); chg.type = "button"; chg.onclick = () => { box.textContent = ""; setup("Enter a different GoatCounter code."); };
-    box.append(grid, link, note, chg);
-  } catch (e) { setup("Could not read the counts (" + (e.message || "error") + "). In GoatCounter, turn on \"Allow adding visitor counts on your website\" in Settings, or enter the code again."); }
+    ? "This access key can read the project but cannot change it. Open the key's settings and allow changing files (Contents: Read and write). Details: " + (put.msg || put.status)
+    : ghError(put, true));
 }
 
 if (ADMIN) {
@@ -695,8 +642,8 @@ if (ADMIN) {
   $("menuClose").onclick = () => $("adminMenu").close();
   $("testBtn").onclick = async () => {
     const m = $("menuMsg"); m.textContent = "Testing..."; m.classList.remove("err");
-    try { await verifyWrite(ghCfg()); m.textContent = "Saving works: this account can write to the repository."; }
-    catch (e) { m.classList.add("err"); m.textContent = e instanceof TypeError ? "Could not reach GitHub." : (e.message || "The test failed."); }
+    try { await verifyWrite(ghCfg()); m.textContent = "Saving works for this account."; }
+    catch (e) { m.classList.add("err"); m.textContent = e instanceof TypeError ? "Could not connect." : (e.message || "The test failed."); }
   };
   $("setupToggle").onclick = () => { $("loginForm").hidden = true; $("adminForm").hidden = false; };
   $("aBack").onclick = () => { $("adminForm").hidden = true; $("loginForm").hidden = false; };
@@ -706,23 +653,23 @@ if (ADMIN) {
     try { await loginWithPassword($("lName").value, $("lPass").value); $("lPass").value = ""; $("adminDlg").close(); await afterSignIn(); }
     catch (err) { $("lErr").textContent = err.message || "Could not sign in."; }
   };
-  $("adminForm").onsubmit = async e => { // owner, first time only: the GitHub token
+  $("adminForm").onsubmit = async e => { // owner, first time only: the access key
     e.preventDefault();
     const cfg = { owner: $("aOwner").value.trim(), repo: $("aRepo").value.trim(), token: $("aToken").value.trim(), user: "owner", role: "owner" };
     $("aErr").textContent = "Checking...";
     try {
       const r = await gh(cfg, "GET", "");
-      if (!r.ok) throw new Error(ghError(r));
+      if (!r.ok) throw new Error(ghError(r, true));
       await verifyWrite(cfg);
-      localStorage.setItem("bpa-gh", JSON.stringify(cfg)); try { localStorage.skipgc = "t"; } catch (e2) {} // keep your own visits out of the traffic count
+      localStorage.setItem("bpa-gh", JSON.stringify(cfg));
       $("adminDlg").close(); await afterSignIn();
     } catch (err) { $("aErr").textContent = err.message || "Could not connect."; }
   };
   $("signOutBtn").onclick = () => { $("adminMenu").close(); localStorage.removeItem("bpa-gh"); lastErr = ""; refreshAdmin(); loadBase(); };
-  $("ghSave").onclick = () => { $("adminMenu").close(); saveToGitHub(); }; $("saveBarBtn").onclick = saveToGitHub;
+  $("ghSave").onclick = () => { $("adminMenu").close(); saveNow(); }; $("saveBarBtn").onclick = saveNow;
   $("backupBtn").onclick = () => download("bright-path-backup-" + new Date().toISOString().slice(0, 10) + ".json", new Blob([JSON.stringify(buildLibrary(null), null, 2)], { type: "application/json" }));
   refreshAdmin();
-  loadBase().then(() => { if (isOwner()) { loadTraffic(); renderTeam(); } }); // the site shows as usual, signed in or not
+  loadBase().then(() => { if (isOwner()) { renderTeam(); } }); // the site shows as usual, signed in or not
   if (!ghCfg()) openAdmin();
 } else {
   loadBase();
