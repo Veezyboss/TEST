@@ -10,6 +10,14 @@
       "iter": 600000,
       "data": "XF+niMrGI/mF/XPzjWFA+9U921trBIrIBfKJOJlTMP7Zt1pOOXI57fFmxEQPm6R5f+m0tzVHBU4mrpZsRWX6JHisP73q10rekYf/Sg6szrxgQSOyIBOwWFyfqp8K8tNV03HUv+Gd0caLvYTWga/OO3doDubY/E71tpdxWOiRGB4Uo/dwgz/4BQ==",
       "role": "owner"
+    },
+    {
+      "name": "victory",
+      "salt": "4UvO50nxUO0PUBq+kKs2VA==",
+      "iv": "htRfpjXNViFZ3OCO",
+      "iter": 600000,
+      "data": "FXX0VUGEnQQ4qD0RmEpMDlipN7ihWkXEAiYDpeABt8XZpclO0Y9nmaHlWeyOySesm5b/QFfS/CL/6BY2se+gIwc0rnZAoOgdpjaFKdVKXIwypk1KoN1TBVadV/mQhfRYudcLSiRyIp/vp5JNQJo11MGNKuChgFyVof1s9Dt4VpVu5+SRZoKiOznk",
+      "role": "teacher"
     }
   ]
 }
