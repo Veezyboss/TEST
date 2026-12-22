@@ -143,3 +143,26 @@ button.adminlink{background:none;font:inherit;font-weight:700;font-size:.9rem;cu
 .menubtns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .menubtns .save{padding:9px 18px;border-radius:8px;border:0;font:inherit;font-weight:600;cursor:pointer}
 #menuMsg.err{color:#a33}
+
+/* timetable */
+#ttTable{min-width:0;width:100%}
+#ttTable th,#ttTable td{height:auto;min-width:0;white-space:normal;padding:9px 8px;text-align:left;vertical-align:top;font-size:.92rem}
+#ttTable td.time{white-space:nowrap;min-width:0;background:var(--soft)}
+#ttTable tr.dayrow th{background:var(--soft);color:var(--navy);border-bottom:2px solid var(--gold);font-size:1rem}
+#ttTable .ttempty{text-align:center;color:#6a768d;padding:22px}
+.ttbar{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.ttdays{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px}
+.ttday{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:20px;padding:7px 12px;font:inherit;font-weight:600;font-size:.9rem;cursor:pointer}
+.ttday.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.ttpick{display:flex;gap:8px;flex-wrap:wrap}
+.ttpick select{flex:1 1 140px;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+.tlink{background:none;border:0;padding:0;font:inherit;color:var(--navy2);font-weight:600;cursor:pointer;text-align:left;text-decoration:underline dotted}
+#ttDlg{width:min(94vw,560px);max-height:90vh;overflow:auto}
+#ttForm label{display:block;font-size:.85rem;color:#44506a;margin-top:6px}
+#ttForm label input{margin-top:3px}
+.dayspick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.dayspick label{display:flex;align-items:center;gap:6px;margin:0;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;color:var(--navy);cursor:pointer}
+.dayspick input{width:auto;margin:0}
+.row2{display:flex;gap:8px}.row2 label{flex:1}
+.ttrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.ttrow span{flex:1 1 210px}

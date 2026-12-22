@@ -350,50 +350,75 @@ LEVELS.forEach(lv => {
   app.append(sec);
 });
 
-// Timetable (edit in the browser, then download notes.json to share)
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-const SLOTS = ["4:00pm – 5:30pm", "5:30pm – 6:30pm"];
-const ttGet = id => (base._timetable || {})[id] || "";
-const ttBox = document.getElementById("ttTable"), ttBtn = document.getElementById("ttEdit"), ttSec = document.getElementById("timetable");
-let ttEditing = false;
-function drawTT() {
-  ttBox.textContent = "";
-  const hr = h("tr"); hr.append(h("th", "", "Time"));
-  DAYS.forEach(d => hr.append(h("th", "", d)));
-  const th = h("thead"); th.append(hr); ttBox.append(th);
-  const tb = h("tbody");
-  SLOTS.forEach((slot, r) => {
-    const tr = h("tr"); tr.append(h("td", "time", slot));
-    DAYS.forEach((d, c) => {
-      const td = h("td", "", ttGet(r + "-" + c));
-      td.dataset.id = r + "-" + c;
-      if (ttEditing) td.contentEditable = "true";
-      tr.append(td);
-    });
-    tb.append(tr);
+// ---------- Timetable: every lesson has its own day and time; filter by day, teacher or class ----------
+const DAYNAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], DAYSHORT = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+const ttBox = document.getElementById("ttTable"), ttBar = document.getElementById("ttBar"), ttHint = document.getElementById("ttHint");
+const todayNo = new Date().getDay();
+const ttFilter = { day: todayNo >= 1 && todayNo <= 5 ? todayNo - 1 : -1, teacher: "", cls: "" };   // day -1 = the whole week
+const ttEntries = () => (base._timetable && Array.isArray(base._timetable.entries)) ? base._timetable.entries : [];
+const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : 0; };
+const t12 = s => { const p = s.split(":").map(Number); return (p[0] % 12 || 12) + ":" + String(p[1]).padStart(2, "0") + (p[0] >= 12 ? "pm" : "am"); };
+const tRange = (a, b) => (+a.split(":")[0] >= 12) === (+b.split(":")[0] >= 12) ? t12(a).replace(/(am|pm)$/, "") + "\u2013" + t12(b) : t12(a) + "\u2013" + t12(b);
+const sortEntries = list => [...list].sort((x, y) => x.day - y.day || toMin(x.start) - toMin(y.start) || toMin(x.end) - toMin(y.end) || String(x.class).localeCompare(String(y.class)));
+const uniq = arr => [...new Set(arr.filter(Boolean))].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+const newId = () => Math.random().toString(36).slice(2, 8);
+
+// The first timetable was typed in as free text in two fixed time slots. This reads it into separate lessons (the original text is kept as _timetable_old).
+function legacyToEntries(old) {
+  const SUBJ = { MATHS: "Mathematics", MATH: "Mathematics", ENGLISH: "English", SCIENCE: "Integrated Science", CITIZENSHIP: "Citizenship and Heritage", "BUSINESS STU": "Business Studies", "BUSINESS STUDIES": "Business Studies" };
+  const slots = [["16:00", "17:30"], ["17:30", "18:30"]], title = x => x.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()), out = [];
+  Object.keys(old).forEach(k => {
+    const m = /^(\d+)-(\d+)$/.exec(k); if (!m || !slots[+m[1]] || +m[2] > 4) return;
+    const txt = String(old[k] || "").toUpperCase().replace(/\s+/g, " ").trim(), re = /([A-Z][A-Z &.]*?)\s*-\s*((?:MR|MRS|MISS|MS)\.?\s+[A-Z]+)\s*-?\s*(JSS|JS|SS)?\b/g; let x;
+    while ((x = re.exec(txt))) {
+      const subj = x[1].trim(), cls = x[3] ? (x[3] === "SS" ? "All SS" : "All JSS") : "";
+      out.push({ id: newId(), day: +m[2], start: slots[+m[1]][0], end: slots[+m[1]][1], class: cls, subject: SUBJ[subj] || title(subj), teacher: title(x[2]) });
+    }
   });
-  ttBox.append(tb);
+  return out;
 }
-if (ttBtn) ttBtn.onclick = () => {
-  if (ttEditing) {
-    base._timetable = base._timetable || {};
-    ttBox.querySelectorAll("td[data-id]").forEach(td => { base._timetable[td.dataset.id] = td.innerText.trim(); });
-    save();
-  }
-  ttEditing = !ttEditing;
-  ttSec.classList.toggle("editing", ttEditing);
-  ttBtn.classList.toggle("on", ttEditing);
-  ttBtn.textContent = ttEditing ? "Save timetable" : "Edit timetable";
-  document.getElementById("ttHint").textContent = ttEditing
-    ? "Tap any cell to type a teacher and class, then press Save timetable."
-    : "Evening lessons, Monday to Friday.";
-  drawTT();
-};
+function normalizeTimetable() {
+  const t = base._timetable;
+  if (t && !Array.isArray(t.entries) && Object.keys(t).some(k => /^\d+-\d+$/.test(k))) { base._timetable_old = t; base._timetable = { v: 2, entries: legacyToEntries(t) }; }
+}
+
+function drawTT() {
+  const all = ttEntries();
+  ttBar.textContent = "";
+  const days = h("div", "ttdays");
+  [["All", -1]].concat(DAYSHORT.map((d, i) => [d, i])).forEach(([label, v]) => {
+    const b = h("button", "ttday" + (ttFilter.day === v ? " on" : ""), label); b.type = "button";
+    b.onclick = () => { ttFilter.day = v; drawTT(); }; days.append(b);
+  });
+  const pick = h("div", "ttpick");
+  [["Teacher", "teacher", uniq(all.map(e => e.teacher))], ["Class", "cls", uniq(all.map(e => e.class))]].forEach(([label, key, options]) => {
+    const sel = h("select"); sel.setAttribute("aria-label", label); sel.append(new Option("All " + (key === "cls" ? "classes" : "teachers"), ""));
+    options.forEach(o => sel.append(new Option(o, o)));
+    if (!options.includes(ttFilter[key])) ttFilter[key] = "";
+    sel.value = ttFilter[key]; sel.onchange = () => { ttFilter[key] = sel.value; drawTT(); }; pick.append(sel);
+  });
+  ttBar.append(days, pick);
+  const rows = sortEntries(all.filter(e => (ttFilter.day < 0 || e.day === ttFilter.day) && (!ttFilter.teacher || e.teacher === ttFilter.teacher) && (!ttFilter.cls || e.class === ttFilter.cls)));
+  ttBox.textContent = "";
+  const hr = h("tr"); ["Time", "Class", "Subject", "Teacher"].forEach(x => hr.append(h("th", "", x)));
+  const th = h("thead"); th.append(hr); ttBox.append(th);
+  const tb = h("tbody"); let last = -2;
+  rows.forEach(e => {
+    if (ttFilter.day < 0 && e.day !== last) { const dr = h("tr", "dayrow"), c = h("th", "", DAYNAMES[e.day]); c.colSpan = 4; dr.append(c); tb.append(dr); last = e.day; }
+    const tr = h("tr"); tr.append(h("td", "time", tRange(e.start, e.end)), h("td", "", e.class), h("td", "", e.subject));
+    const tc = h("td"), who = h("button", "tlink", e.teacher); who.type = "button"; who.title = "Show only this teacher";
+    who.onclick = () => { ttFilter.teacher = ttFilter.teacher === e.teacher ? "" : e.teacher; drawTT(); };
+    tc.append(who); tr.append(tc); tb.append(tr);
+  });
+  if (!rows.length) { const tr = h("tr"), c = h("td", "ttempty", all.length ? "No lessons match these filters." : (ADMIN ? "No lessons yet. Tap Edit timetable to add some." : "The timetable has not been added yet.")); c.colSpan = 4; tr.append(c); tb.append(tr); }
+  ttBox.append(tb);
+  ttHint.textContent = all.length ? rows.length + " lesson" + (rows.length === 1 ? "" : "s") + " shown. Tap a teacher's name to see only their lessons." : "";
+}
 drawTT();
 
 function redrawAll() {
   Object.values(reg).forEach(r => { if (!r.d.body.querySelector("form")) r.draw(false); });
-  if (!ttEditing) drawTT();
+  drawTT();
 }
 async function loadBase() {
   let j = null;
@@ -406,6 +431,7 @@ async function loadBase() {
   }
   if (!j) { try { const r = await fetch("notes.json", { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) {} }
   base = j || {};
+  normalizeTimetable();
   redrawAll();
 }
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
@@ -495,8 +521,8 @@ function refreshAdmin() {
 function buildLibrary(files) { // everything in the library, in the notes.json format
   const lib = {};
   ALL.forEach(a => { const l = topics(a.key); if (l.length) lib[a.key] = l.map(t => ({ title: t.title, note: files ? externalize(t.note, files) : t.note })); });
-  const tt = {}; SLOTS.forEach((s, r) => DAYS.forEach((d, c) => { const v = ttGet(r + "-" + c); if (v) tt[r + "-" + c] = v; }));
-  if (Object.keys(tt).length) lib._timetable = tt;
+  if (ttEntries().length) lib._timetable = { v: 2, entries: ttEntries() };
+  if (base._timetable_old) lib._timetable_old = base._timetable_old;   // the first, free-text timetable is kept untouched
   return lib;
 }
 let saving = false;
@@ -625,6 +651,63 @@ async function addTeamMember() {
     $("tName").value = ""; $("tPass").value = ""; msg.textContent = "Added. It can take up to 10 minutes before this account works on other phones."; renderTeam();
   } catch (e) { msg.textContent = e.message || "Could not save."; }
 }
+// ----- Admin: add, change and delete lessons -----
+const CLASS_LIST = ["JSS 1", "JSS 2", "JSS 3", "SS 1", "SS 2", "SS 3", "All JSS", "All SS"];
+let ttEditId = null;
+function ttData() { if (!base._timetable || !Array.isArray(base._timetable.entries)) base._timetable = { v: 2, entries: [] }; base._timetable.v = 2; return base._timetable.entries; }
+function fillTTLists() {
+  const set = (id, arr) => { const d = $(id); d.textContent = ""; arr.forEach(v => d.append(new Option(v))); }, e = ttEntries();
+  set("dlClasses", uniq(CLASS_LIST.concat(e.map(x => x.class))));
+  set("dlSubjects", uniq(LEVELS.flatMap(l => l.subjects).concat(e.map(x => x.subject))));
+  set("dlTeachers", uniq(e.map(x => x.teacher)));
+  const ts = $("ttListTeacher"), cur = ts.value; ts.textContent = ""; ts.append(new Option("All teachers", ""));
+  uniq(e.map(x => x.teacher)).forEach(t => ts.append(new Option(t, t))); ts.value = [...ts.options].some(o => o.value === cur) ? cur : "";
+}
+function resetTTForm() {
+  ttEditId = null; $("ttForm").reset(); $("ttWarn").textContent = ""; $("ttCancelEdit").hidden = true;
+  $("ttFormTitle").textContent = "Add a lesson (tick every day it applies to)"; $("ttSubmit").textContent = "Add lesson";
+}
+function startTTEdit(id) {
+  const e = ttEntries().find(x => x.id === id); if (!e) return;
+  ttEditId = id; $("ttStart").value = e.start; $("ttEnd").value = e.end; $("ttClass").value = e.class; $("ttSubject").value = e.subject; $("ttTeacher").value = e.teacher;
+  document.querySelectorAll("#ttDays input").forEach((c, i) => { c.checked = i === e.day; });
+  $("ttFormTitle").textContent = "Change this lesson (one day)"; $("ttSubmit").textContent = "Save changes"; $("ttCancelEdit").hidden = false; $("ttWarn").textContent = "";
+  $("ttForm").scrollIntoView({ block: "start" });
+}
+function renderTTList() {
+  const box = $("ttList"), who = $("ttListTeacher").value; box.textContent = "";
+  const rows = sortEntries(ttEntries().filter(e => !who || e.teacher === who));
+  if (!rows.length) { box.append(h("p", "muted", "No lessons yet.")); return; }
+  rows.forEach(e => {
+    const row = h("div", "ttrow"), txt = h("span", "", DAYSHORT[e.day] + " \u00B7 " + tRange(e.start, e.end) + " \u00B7 " + e.class + " \u00B7 " + e.subject + " \u00B7 " + e.teacher);
+    const ed = h("button", "tb", "Edit"), del = h("button", "tb", "Delete"); ed.type = del.type = "button";
+    ed.onclick = () => startTTEdit(e.id);
+    del.onclick = () => {
+      if (!confirm("Delete this lesson?\n\n" + txt.textContent)) return;
+      ttData(); base._timetable.entries = ttEntries().filter(x => x.id !== e.id); save(); drawTT(); fillTTLists(); renderTTList(); if (ttEditId === e.id) resetTTForm();
+    };
+    row.append(txt, ed, del); box.append(row);
+  });
+}
+function submitLesson(ev) {
+  ev.preventDefault();
+  const days = [...document.querySelectorAll("#ttDays input")].map((c, i) => c.checked ? i : -1).filter(i => i >= 0), warn = $("ttWarn");
+  const v = { start: $("ttStart").value, end: $("ttEnd").value, class: $("ttClass").value.trim(), subject: $("ttSubject").value.trim(), teacher: $("ttTeacher").value.trim() };
+  if (!days.length) { warn.textContent = "Tick at least one day."; return; }
+  if (ttEditId && days.length > 1) { warn.textContent = "Pick just one day when changing a lesson."; return; }
+  if (toMin(v.end) <= toMin(v.start)) { warn.textContent = "The end time must be after the start time."; return; }
+  const clashes = [];
+  days.forEach(d => ttEntries().forEach(x => {
+    if (x.id === ttEditId || x.day !== d || !(toMin(v.start) < toMin(x.end) && toMin(x.start) < toMin(v.end))) return;
+    if (x.teacher.toLowerCase() === v.teacher.toLowerCase()) clashes.push(v.teacher + " is already teaching " + x.class + " " + x.subject + " at " + tRange(x.start, x.end) + " on " + DAYNAMES[d] + ".");
+    if (x.class.toLowerCase() === v.class.toLowerCase()) clashes.push(v.class + " already has " + x.subject + " with " + x.teacher + " at " + tRange(x.start, x.end) + " on " + DAYNAMES[d] + ".");
+  }));
+  if (clashes.length && !confirm("Clash found:\n\n" + clashes.slice(0, 6).join("\n") + "\n\nSave anyway?")) return;
+  const list = ttData();
+  if (ttEditId) { const i = list.findIndex(x => x.id === ttEditId); list[i] = Object.assign({ id: ttEditId, day: days[0] }, v); }
+  else days.forEach(d => list.push(Object.assign({ id: newId(), day: d }, v)));
+  save(); drawTT(); fillTTLists(); resetTTForm(); renderTTList();
+}
 async function afterSignIn() { refreshAdmin(); await loadBase(); if (isOwner()) { renderTeam(); } }
 
 async function verifyWrite(cfg) {
@@ -638,6 +721,9 @@ async function verifyWrite(cfg) {
 
 if (ADMIN) {
   $("aCancel").onclick = () => $("adminDlg").close();
+  $("ttEdit").onclick = () => { fillTTLists(); resetTTForm(); renderTTList(); $("ttDlg").showModal(); };
+  $("ttClose").onclick = () => $("ttDlg").close();
+  $("ttCancelEdit").onclick = resetTTForm; $("ttForm").onsubmit = submitLesson; $("ttListTeacher").onchange = renderTTList;
   $("adminBtn").onclick = () => ghCfg() ? $("adminMenu").showModal() : openAdmin();
   $("menuClose").onclick = () => $("adminMenu").close();
   $("testBtn").onclick = async () => {
