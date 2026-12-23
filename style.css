@@ -166,3 +166,5 @@ button.adminlink{background:none;font:inherit;font-weight:700;font-size:.9rem;cu
 .row2{display:flex;gap:8px}.row2 label{flex:1}
 .ttrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:.9rem}
 .ttrow span{flex:1 1 210px}
+.offnote{background:#fff4d6;color:#5b4300;padding:9px 14px;font-size:.88rem;text-align:center;border-bottom:1px solid #f2dc9b}
+.offnote button{margin-left:6px;background:#5b4300;color:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;font-size:.85rem;cursor:pointer}

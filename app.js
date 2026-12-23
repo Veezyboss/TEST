@@ -420,18 +420,57 @@ function redrawAll() {
   Object.values(reg).forEach(r => { if (!r.d.body.querySelector("form")) r.draw(false); });
   drawTT();
 }
+// ----- A copy of the notes kept on this phone (IndexedDB): used when there is no connection or a new update looks broken -----
+const idb = {
+  open() { return new Promise((res, rej) => { const r = indexedDB.open("bpa", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async get(k) { try { const db = await this.open(); return await new Promise(res => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch (e) { return undefined; } },
+  async set(k, v) { try { const db = await this.open(); await new Promise((res, rej) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return true; } catch (e) { return false; } }
+};
+const topicCount = lib => Object.keys(lib || {}).reduce((n, k) => n + (Array.isArray(lib[k]) ? lib[k].length : 0), 0);
+const fmtDate = ms => new Date(ms).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+function offNote(text) { const box = document.getElementById("offNote"); if (!box) return; box.hidden = !text; document.getElementById("offText").textContent = text || ""; }
+const offRetry = document.getElementById("offRetry"); if (offRetry) offRetry.onclick = () => loadBase();
+async function keepCopy(lib, cur) {
+  if (cur && JSON.stringify(cur.data) === JSON.stringify(lib)) { cur.synced = Date.now(); await idb.set("notes-current", cur); return; }   // nothing new
+  if (cur) { // keep the copy that is being replaced; a sudden big drop in topics goes into a protected slot that normal updates never overwrite
+    const drop = cur.count >= 20 && topicCount(lib) < cur.count * 0.5;
+    await idb.set(drop ? "notes-before-drop" : "notes-previous", cur);
+  }
+  await idb.set("notes-current", { saved: Date.now(), synced: Date.now(), count: topicCount(lib), data: lib });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+}
+async function keepPictures(lib) { // pictures used in notes are saved too, so notes with pictures open offline
+  try {
+    if (!("caches" in window) || (navigator.connection && navigator.connection.saveData)) return;
+    const paths = new Set(); JSON.stringify(lib).replace(/images\/[\w\-. ]+\.(?:jpg|jpeg|png|gif|webp)/gi, m => { paths.add(m); return m; });
+    if (!paths.size) return;
+    const c = await caches.open("bpa-pictures"); let n = 0;
+    for (const p of paths) { if (n >= 80) break; if (await c.match(p)) continue; try { const r = await fetch(p); if (r.ok) { await c.put(p, r.clone()); n++; } } catch (e) { break; } }
+  } catch (e) {}
+}
 async function loadBase() {
-  let j = null;
-  if (ADMIN && localStorage.getItem("bpa-unsaved") === "1") { // changes not yet saved to GitHub: carry on from the draft kept on this device
+  let j = null, notice = "";
+  if (ADMIN && localStorage.getItem("bpa-unsaved") === "1") { // changes not yet saved: carry on from the draft kept on this device
     try { j = JSON.parse(localStorage.getItem("bpa-admin-draft") || "null"); } catch (e) {}
   }
-  if (ADMIN && !j) { // newest copy straight from GitHub, so edits never start from an out-of-date file
+  if (ADMIN && !j) { // newest copy straight from the server, so edits never start from an out-of-date file
     const cfg = ghCfg();
-    if (cfg) { try { const r = await gh(cfg, "GET", "contents/notes.json", null, true); if (r.ok) j = JSON.parse(await r.text()); } catch (e) {} }
+    if (cfg) { try { const r = await gh(cfg, "GET", "contents/notes.json", null, true); if (r.ok) { j = JSON.parse(await r.text()); if (topicCount(j) > 0) keepCopy(j, await idb.get("notes-current")); } } catch (e) {} }
   }
-  if (!j) { try { const r = await fetch("notes.json", { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) {} }
+  if (!j) {
+    let live = null; try { const r = await fetch("notes.json", { cache: "no-store" }); if (r.ok) live = await r.json(); } catch (e) {}
+    if (live && (typeof live !== "object" || Array.isArray(live))) live = null;
+    const cur = await idb.get("notes-current");
+    if (live && topicCount(live) > 0) { j = live; keepCopy(live, cur); keepPictures(live); }
+    else if (cur && cur.data) {
+      j = cur.data; const when = fmtDate(cur.synced || cur.saved);
+      notice = live ? "The latest update looks incomplete, so you are seeing the copy saved on this phone on " + when + "."
+                    : "No connection. You are seeing the notes saved on this phone on " + when + ". They update by themselves when you are back online.";
+    } else { j = live; if (!live) notice = "No connection, and nothing is saved on this phone yet. Open the app once with internet and the notes will be kept here."; }
+  }
   base = j || {};
   normalizeTimetable();
+  offNote(notice);
   redrawAll();
 }
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
@@ -724,6 +763,13 @@ if (ADMIN) {
   $("ttEdit").onclick = () => { fillTTLists(); resetTTForm(); renderTTList(); $("ttDlg").showModal(); };
   $("ttClose").onclick = () => $("ttDlg").close();
   $("ttCancelEdit").onclick = resetTTForm; $("ttForm").onsubmit = submitLesson; $("ttListTeacher").onchange = renderTTList;
+  $("restoreCopyBtn").onclick = async () => {
+    const m = $("menuMsg"); m.classList.remove("err");
+    const prev = (await idb.get("notes-before-drop")) || (await idb.get("notes-previous"));
+    if (!prev || !prev.data) { m.textContent = "There is no earlier saved copy on this phone yet."; return; }
+    if (!confirm("Replace what is on screen with the earlier copy saved on this phone?\n\n" + fmtDate(prev.synced || prev.saved) + ", " + prev.count + " topics.\n\nNothing is saved until you tap Save.")) return;
+    base = JSON.parse(JSON.stringify(prev.data)); normalizeTimetable(); save(); redrawAll(); $("adminMenu").close();
+  };
   $("adminBtn").onclick = () => ghCfg() ? $("adminMenu").showModal() : openAdmin();
   $("menuClose").onclick = () => $("adminMenu").close();
   $("testBtn").onclick = async () => {
@@ -759,6 +805,7 @@ if (ADMIN) {
   if (!ghCfg()) openAdmin();
 } else {
   loadBase();
+  window.addEventListener("online", () => loadBase());
   // Install as an app
   let installEvt = null; const installBtn = $("install");
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if (installBtn) installBtn.hidden = false; });

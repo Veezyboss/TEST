@@ -20,6 +20,7 @@
   <div><h1>Bright Path Academy</h1><small>Digital Library</small></div>
   <button class="adminlink" id="adminBtn" type="button">Sign in</button>
 </header>
+<div class="offnote" id="offNote" hidden><span id="offText"></span> <button id="offRetry" type="button">Try again</button></div>
 <div class="adminstrip" id="strip" hidden>Admin mode &middot; signed in as <b id="stripUser"></b>. Use <b>+</b> to add a topic and <b>Edit</b> or <b>Delete</b> beside a topic. Changes go live when you tap <b>Save</b>. <a href="./">View the public site</a></div>
 
 <section class="hero"><div class="hero-in">
@@ -45,7 +46,7 @@
 <main id="app"></main>
 <footer>
   <div>&copy; Powered by Bright Path Services</div>
-  <div style="opacity:.55;font-size:.75rem;margin-top:4px">Admin &middot; Version 29</div>
+  <div style="opacity:.55;font-size:.75rem;margin-top:4px">Admin &middot; Version 30</div>
   <p id="ghStatus" style="margin:8px 0;font-size:.9rem"></p>
 </footer>
 
@@ -79,6 +80,7 @@
     <button class="save" id="ghSave" type="button">Save</button>
     <button class="tb" id="testBtn" type="button">Test saving</button>
     <button class="tb" id="backupBtn" type="button">Download backup</button>
+    <button class="tb" id="restoreCopyBtn" type="button">Restore earlier copy</button>
     <button class="tb" id="signOutBtn" type="button">Sign out</button>
   </div>
   <p id="menuMsg" class="muted"></p>
